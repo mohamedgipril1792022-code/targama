@@ -1,0 +1,653 @@
+# -*- coding: utf-8 -*-
+"""Local web UI (127.0.0.1 only) for the audit-report updater."""
+import uuid, json, os, re, shutil, socket, sys, tempfile, threading, time, traceback, webbrowser
+from email.parser import BytesParser
+from email.policy import default as email_default
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qs, quote
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+
+VERSIONS = [('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
+APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
+CFG = os.path.join(APPDIR, 'config.json')
+WORK = os.path.join(tempfile.gettempdir(), 'targama_jobs')
+ERRLOG = os.path.join(tempfile.gettempdir(), 'targama_error.txt')
+CONFIG_DIR = os.path.join(HERE, 'config')
+JOBS = {}
+
+
+def out_root():
+    docs = os.path.join(os.path.expanduser('~'), 'Documents')
+    return os.path.join(docs if os.path.isdir(docs) else os.path.expanduser('~'), 'برنامج الترجمة')
+
+
+def load_cfg():
+    try:
+        return json.load(open(CFG, encoding='utf-8'))
+    except Exception:
+        return {}
+
+
+def remember(provider, key, model, batch=None, effort=None):
+    c = load_cfg()
+    if c.get('key') and not c.get('keys'):
+        c['keys'] = {'claude': c['key']}
+    c.pop('key', None); c.pop('model', None)
+    c.setdefault('keys', {})[provider] = key.strip()
+    c.setdefault('models', {})[provider] = (model or '').strip()
+    c['provider'] = provider
+    if batch is not None:
+        c['batch'] = bool(batch)
+    if effort is not None:
+        c['effort'] = effort if effort in ('low', 'medium', 'high') else ''
+    save_cfg(c)
+
+
+def save_cfg(c):
+    os.makedirs(APPDIR, exist_ok=True)
+    json.dump(c, open(CFG, 'w', encoding='utf-8'), ensure_ascii=False)
+
+
+def err(msg):
+    try:
+        with open(ERRLOG, 'a', encoding='utf-8') as f:
+            f.write(time.strftime('%Y-%m-%d %H:%M:%S ') + msg + '\n')
+    except Exception:
+        pass
+
+
+def review_dir(f):
+    """folder name from the URL -> its path under the results folder (no path escape)"""
+    name = os.path.basename((f or '').strip().replace('\\', '/').rstrip('/'))
+    if not name or name in ('.', '..'):
+        return None
+    p = os.path.join(out_root(), name)
+    return p if os.path.isfile(os.path.join(p, 'مراجعة.json')) else None
+
+
+RV_LOCK = threading.Lock()
+
+
+def rv_load(d):
+    return json.load(open(os.path.join(d, 'مراجعة.json'), encoding='utf-8'))
+
+
+def rv_list():
+    out = []
+    try:
+        for n in os.listdir(out_root()):
+            d = os.path.join(out_root(), n)
+            if os.path.isfile(os.path.join(d, 'مراجعة.json')):
+                try:
+                    r = rv_load(d)
+                    out.append({'f': n, 'n': len(r.get('items', [])), 'done': sum(1 for v in r.get('done', {}).values() if v),
+                                't': os.path.getmtime(os.path.join(d, 'مراجعة.json'))})
+                except Exception:
+                    pass
+    except OSError:
+        pass
+    return sorted(out, key=lambda x: -x['t'])[:15]
+
+
+def make_final(d):
+    """clean copy for delivery: no colours, no comments, no Excel links"""
+    try:
+        r = rv_load(d)
+        src = os.path.join(d, os.path.basename(r.get('docx', '')))
+        if not os.path.exists(src):
+            return {'ok': False, 'error': 'ملف الورد مش موجود في الفولدر.'}
+        base = os.path.splitext(os.path.basename(src))[0]
+        if base.endswith('_عربي'):
+            base = base[:-5]
+        dst = os.path.join(d, base + '_نهائي.docx')
+        from engine import final
+        n = final.make_final(src, dst)
+        files = [os.path.basename(dst)]
+        note = ''
+        from engine import word_pages
+        if word_pages.available():
+            ws = None
+            try:
+                ws = word_pages.WordSession()
+                pdf = os.path.join(d, base + '_نهائي.pdf')
+                ws.finish(dst, pdf, fit=False)
+                if os.path.exists(pdf):
+                    files.append(os.path.basename(pdf))
+            except Exception as ex:
+                note = 'أرقام الصفحات ما اتحدثتش تلقائياً (%s)، Word هيحدثها لما تفتح الملف.' % ex
+                err(traceback.format_exc())
+            finally:
+                if ws is not None:
+                    ws.close()
+        open_path(d)
+        return {'ok': True, 'files': files, 'removed': n, 'note': note}
+    except PermissionError:
+        return {'ok': False, 'error': 'ملف "النهائي" مفتوح في Word. اقفله وجرّب تاني.'}
+    except Exception as ex:
+        err(traceback.format_exc())
+        return {'ok': False, 'error': 'تعذّر عمل الملف النهائي: %s' % ex}
+
+
+def safe_name(s):
+    s = re.sub(r'[\\/:*?"<>|]+', ' ', s or '').strip().strip('.')
+    return s[:80] or 'تقرير'
+
+
+def open_path(p):
+    try:
+        if hasattr(os, 'startfile'):
+            os.startfile(p)
+        else:
+            webbrowser.open('file://' + p)
+    except Exception:
+        pass
+
+
+V0, D0 = VERSIONS[0]
+VERSION_NUM = int(V0.translate(str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')))
+PAGE = """<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>برنامج الترجمة</title>
+<style>
+:root{--bg:#fbfaf7;--fg:#1d1d1b;--mut:#6b6a63;--card:#fff;--bd:#dcd9cf;--ac:#2f5d50;--acf:#fff;--y:#fff2a8;--g:#bfe8c2;--er:#a33}
+@media (prefers-color-scheme:dark){:root{--bg:#17181a;--fg:#ecebe6;--mut:#a09f97;--card:#222427;--bd:#3a3d41;--ac:#7fc0aa;--acf:#10201a;--y:#5a4d10;--g:#1f4a2a;--er:#f08a8a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Segoe UI",Tahoma,sans-serif}
+main{max-width:800px;margin:0 auto;padding:22px 16px 60px}h1{font-size:1.5rem;margin:0}h2{font-size:1.05rem;margin:1.3em 0 .4em}
+.s{color:var(--mut);margin:.2em 0 1em}.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px 14px;margin:10px 0}
+label{display:block;font-weight:600;margin-bottom:6px}label small{font-weight:400;color:var(--mut)}
+input[type=file],input[type=password],select{width:100%;font:inherit}input[type=password],select{padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg)}
+button{font:inherit;font-weight:600;background:var(--ac);color:var(--acf);border:0;border-radius:10px;padding:11px 18px;cursor:pointer}
+button.sec{background:transparent;color:var(--ac);border:1px solid var(--ac)}button:disabled{opacity:.45;cursor:default}
+.wide{width:100%;margin-top:12px}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1;min-width:180px}
+.bar{height:8px;background:var(--bd);border-radius:6px;overflow:hidden;margin:10px 0}.bar i{display:block;height:100%;width:0;background:var(--ac);transition:width .4s}
+#log{font-size:.88rem;color:var(--mut);white-space:pre-wrap;max-height:220px;overflow:auto}#log.er{color:var(--er)}
+ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anywhere}
+.k{display:inline-block;padding:0 8px;border-radius:4px}.ky{background:var(--y)}.kg{background:var(--g)}
+#ver{color:var(--ac);cursor:pointer;text-decoration:none}a.dl,label.dl{display:block;border:1px solid var(--bd);border-radius:10px;padding:10px 14px;margin:6px 0;color:var(--fg);text-decoration:none;background:var(--card)}
+#keymsg{font-size:.9rem}a.pg{font-size:.85rem;color:var(--ac);white-space:nowrap;border:1px solid var(--ac);border-radius:6px;padding:0 6px;text-decoration:none;margin-inline-start:4px}
+</style></head><body><main>
+<h1>برنامج الترجمة</h1>
+<p class="s"><a id="ver">نسخة %V0% · %D0%</a></p>
+<div id="verbox" class="card" hidden>%VERLIST%</div>
+<div id="upd" class="card" hidden style="border:2px solid #d9a400;background:#fff8e1"><b id="updt"></b><p class="s" id="updn" style="margin:.3em 0 .6em"></p>
+<button id="updb" type="button">حدّث دلوقتي</button> <span id="updm"></span></div>
+<p class="s">يحدّث القالب العربي من التقرير المدقق الإنجليزي والسجل التجاري والإكسيل. <span class="k kg">أخضر</span> إضافة جديدة، <span class="k ky">أصفر</span> تعديل أو رقم من الإكسيل.</p>
+
+<div class="card"><label for="prov">المزوّد والنموذج</label>
+<div class="row"><select id="prov">%PROVS%</select><input id="model" list="mlist" placeholder="اسم النموذج" autocomplete="off" style="padding:8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg);font:inherit"><datalist id="mlist"></datalist></div>
+<p id="manhint" class="s" hidden style="margin:.5em 0 0;font-size:.9rem">من غير مفتاح ولا رصيد: البرنامج هيجهّزلك رسايل تبعتها لـClaude في claude.ai أو التطبيق (محادثة جديدة)، وتلصق رده هنا. كل الباقي (الأرقام، الصفحات، التتمة، الخط، القاموس) البرنامج بيعمله لوحده. التقرير الواحد غالباً رسالة أولى + ٣ لـ٦ رسايل قصيرة.</p>
+<div id="keybox"><label for="key" style="margin-top:8px">مفتاح API <small id="keyhint">— بيتحفظ على الجهاز ده بس</small></label>
+<input id="key" type="password" placeholder="الصق المفتاح هنا" autocomplete="off">
+<div class="row" style="margin-top:8px"><button class="sec" id="test" type="button">اختبار المفتاح</button><span id="keymsg"></span></div></div></div>
+
+<div class="card" id="costcard"><label>توفير التكلفة</label>
+<div class="row"><label style="font-weight:400;margin:0"><input type="checkbox" id="batch"> وضع الدفعة <small>— أرخص 50%، والنتيجة تتأخر (دقايق لحد ساعة غالباً). متاح مع Claude وOpenAI</small></label></div>
+<div class="row" style="margin-top:8px"><label for="effort" style="margin:0;flex:0 0 auto">مستوى تفكير النموذج</label>
+<select id="effort"><option value="low">منخفض — الأرخص (الافتراضي)</option><option value="medium">متوسط</option><option value="high">عالي — أدق وأغلى</option><option value="">إعداد النموذج الافتراضي</option></select></div>
+<p class="s" id="costhint" style="margin:.4em 0 0;font-size:.88rem"></p></div>
+
+<div class="card"><label for="pdf">١. PDF التقرير المدقق (إنجليزي)</label><input id="pdf" type="file" accept=".pdf"></div>
+<div class="card"><label for="cr">٢. PDF السجل التجاري</label><input id="cr" type="file" accept=".pdf"></div>
+<div class="card"><label for="xl">٣. ملف الإكسيل</label><input id="xl" type="file" accept=".xlsx,.xlsm"></div>
+<div class="card"><label for="tpl">٤. قالب تاني <small>— اختياري. لو فاضي هيستخدم القالب المدمج (الوفاق)</small></label><input id="tpl" type="file" accept=".docx,.doc"></div>
+<div class="row"><a class="dl" href="/dictionary" target="_blank" style="text-align:center;color:var(--ac);border-color:var(--ac);font-weight:600;margin:0">القاموس</a><button class="sec" type="button" id="outdir">فتح فولدر النتائج</button></div>
+
+<div id="prevrv" class="card" hidden><label>مراجعات سابقة</label><div id="rvlist"></div></div>
+<div id="paste" hidden class="card" style="border:2px solid var(--ac,#2f6b4f)"><label>ردود Claude</label>
+<p class="s" style="margin:.2em 0 .6em;font-size:.9rem" id="pastehelp"></p><div id="parts"></div></div>
+<button id="go" class="wide" disabled>ابدأ التحديث</button><div id="need" class="s" style="text-align:center;margin:.3em 0 0"></div>
+<button id="stop" class="wide sec" hidden>إيقاف</button>
+<div class="bar"><i id="pb"></i></div><div id="log"></div>
+<div id="res" hidden>
+<a id="rvbtn" class="dl" target="_blank" style="background:var(--ac);color:var(--acf);text-align:center;font-weight:600">ابدأ المراجعة (العربي جنب الإنجليزي)</a>
+<button id="finbtn" type="button" class="wide sec">تسليم نهائي (ورد نضيف من غير ألوان ولا ملاحظات)</button><div id="finmsg" class="s"></div>
+<div id="files"></div>
+<p class="s">الملفات اتحفظت في فولدر واحد ومعاها نسخة من الإكسيل بنفس اسمه، عشان لينكات الأرقام تشتغل (Ctrl+Click). راجع الأخضر والأصفر قبل التسليم.</p>
+<h2>فروق الأرقام بين الـPDF والإكسيل</h2><div class="card"><ul id="conf"></ul></div>
+<h2>ملاحظات تحتاج مراجعة</h2><div class="card"><ul id="flags"></ul></div>
+<h2>الفقرات المحذوفة</h2><div class="card"><ul id="del"></ul></div>
+<h2>صفوف وجداول محذوفة</h2><div class="card"><ul id="delr"></ul></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let JOB=null,TIMER=null;const PROVS=%PROVJSON%;
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+$('ver').onclick=()=>$('verbox').hidden=!$('verbox').hidden;
+fetch('/update/check').then(r=>r.json()).then(u=>{if(!u.new)return;$('upd').hidden=false;
+  $('updt').textContent='فيه نسخة جديدة: نسخة '+u.label+(u.date?' · '+u.date:'');$('updn').textContent=u.notes||'';}).catch(()=>{});
+$('updb').onclick=async()=>{$('updb').disabled=true;$('updm').textContent='جاري التحميل والتحديث...';
+  let r;try{r=await (await fetch('/update/apply',{method:'POST',body:'{}'})).json()}catch(e){r={ok:false,error:'الاتصال اتقطع'}}
+  if(r.ok){$('updm').textContent='✓ اتحدّث. البرنامج هيقفل ويفتح النسخة الجديدة في صفحة جديدة — اقفل الصفحة دي.'}
+  else{$('updm').textContent='✗ '+r.error;$('updb').disabled=false}};
+fetch('/rv/list').then(r=>r.json()).then(L=>{if(!L.length)return;$('prevrv').hidden=false;
+  $('rvlist').innerHTML=L.map(x=>'<a class="dl" target="_blank" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a>').join('')});
+let CFG={keys:{},models:{}};
+function setProv(){const p=$('prov').value,P=PROVS[p],man=p==='manual';
+  $('model').hidden=man;$('keybox').hidden=man;$('costcard').hidden=man;$('manhint').hidden=!man;$('mlist').innerHTML=P.models.map(m=>'<option value="'+m+'">').join('');
+  $('model').value=CFG.models[p]||P.models[0]||'';$('key').value=CFG.keys[p]||'';$('keyhint').textContent='— من '+P.keys_url+' · بيتحفظ على الجهاز ده بس';$('keymsg').textContent=''}
+$('prov').onchange=()=>{CFG.keys[CFG.prov]=$('key').value;CFG.models[CFG.prov]=$('model').value;CFG.prov=$('prov').value;setProv();costHint()};
+fetch('/cfg').then(r=>r.json()).then(c=>{CFG.keys=c.keys||{};CFG.models=c.models||{};if(c.key&&!CFG.keys.claude)CFG.keys.claude=c.key;
+  CFG.prov=c.provider&&PROVS[c.provider]?c.provider:'manual';$('prov').value=CFG.prov;setProv();
+  $('batch').checked=!!c.batch;$('effort').value=(c.effort===undefined?'low':c.effort);costHint();});
+async function finalize(f,box){
+  const d=await (await fetch('/rv/data?f='+encodeURIComponent(f))).json();
+  const left=d.items.length-Object.values(d.done||{}).filter(Boolean).length;
+  if(!confirm((left?'لسه فيه '+left+' بند ما اتراجعش.\\n':'')+'احفظ أي تعديلات عملتها في ملف الورد الأول.\\nأعمل نسخة التسليم النهائي دلوقتي؟'))return;
+  box.textContent='جاري عمل الملف النهائي...';
+  const r=await (await fetch('/rv/final',{method:'POST',body:JSON.stringify({f})})).json();
+  box.textContent=r.ok?('✓ اتعمل: '+r.files.join(' و ')+' — في نفس الفولدر. اتشال '+r.removed.hl+' تظليل و'+r.removed.cm+' تعليق و'+r.removed.link+' لينك.'+(r.note?' '+r.note:'')):('✗ '+r.error);}
+const NEED={pdf:'PDF التقرير',cr:'السجل التجاري',xl:'الإكسيل'};
+function ready(){const miss=Object.keys(NEED).filter(k=>!$(k).files[0]).map(k=>NEED[k]);
+  $('need').textContent=miss.length?'ناقص: '+miss.join('، '):'';return !miss.length}
+['pdf','cr','xl','tpl'].forEach(i=>$(i).onchange=()=>{if(!JOB)$('go').disabled=!ready()});ready();
+function costHint(){const p=$('prov').value,b=$('batch').checked,ok=(p==='claude'||p==='openai');
+  $('costhint').textContent=b&&!ok?'وضع الدفعة مش متاح مع المزوّد ده، هيشتغل عادي.':(b?'النتيجة هتتأخر. لو قفلت البرنامج، شغّل نفس الملفات تاني وهيكمل من نفس الدفعة.':'');
+  CFG.batch=b;CFG.effort=$('effort').value;}
+$('batch').onchange=costHint;$('effort').onchange=costHint;
+$('outdir').onclick=()=>fetch('/open?what=out');
+$('test').onclick=async()=>{$('keymsg').textContent='جاري الاختبار...';
+  const r=await (await fetch('/test',{method:'POST',body:JSON.stringify({provider:$('prov').value,key:$('key').value,model:$('model').value})})).json();
+  $('keymsg').textContent=r.ok?'✓ المفتاح شغال':'✗ '+r.error;};
+$('go').onclick=async()=>{
+  if($('prov').value!=='manual'&&!$('key').value.trim()){$('keymsg').textContent='✗ اكتب مفتاح API الأول';return}
+  const fd=new FormData();fd.append('key',$('key').value.trim());fd.append('model',$('model').value);fd.append('provider',$('prov').value);
+  fd.append('batch',$('batch').checked?'1':'');fd.append('effort',$('effort').value);
+  for(const k of ['pdf','cr','xl','tpl'])if($(k).files[0])fd.append(k,$(k).files[0],$(k).files[0].name);
+  $('go').disabled=true;$('res').hidden=true;$('log').textContent='رفع الملفات...';$('log').className='';$('pb').style.width='0';
+  const r=await (await fetch('/run',{method:'POST',body:fd})).json();
+  if(!r.ok){$('log').textContent=r.error;$('log').className='er';$('go').disabled=!ready();return}
+  JOB=r.job;$('stop').hidden=false;TIMER=setInterval(poll,1500);};
+$('stop').onclick=()=>{if(JOB)fetch('/stop?job='+JOB);$('stop').disabled=true};
+let PSIG='';
+async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){
+  const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok}}
+function showPaste(P){
+  if(!P){$('paste').hidden=true;PSIG='';return}
+  $('paste').hidden=false;const sig=P.parts.map(x=>x.id).join(',');
+  if(sig!==PSIG){PSIG=sig;
+    $('pastehelp').textContent=P.round===1?'١) افتح claude.ai (أو التطبيق) وابدأ محادثة جديدة. ٢) انسخ الرسالة والصقها هناك، أو حمّلها كملف وارفعه. ٣) انسخ رد Claude كله والصقه في المربع وادوس «حفظ الرد» — أو لو رد بملف، حمّله وادوس «رفع ملف الرد».'
+      :'ابعت الرسايل دي بالترتيب في نفس المحادثة اللي بعت فيها الرسالة الأولى، والصق رد كل واحدة في المربع بتاعها.';
+    $('parts').innerHTML=P.parts.map(x=>'<div style="border-top:1px solid var(--bd);padding:.6em 0" data-id="'+x.id+'"><b>'+esc(x.title)+'</b>'
+      +(x.upload?'<div class="er" style="font-size:.88rem">ارفع ملف التقرير الإنجليزي PDF مع الرسالة دي (التقرير صور).</div>':'')
+      +'<div class="row" style="margin:.4em 0"><button class="sec" type="button" data-a="copy">نسخ الرسالة</button><a class="dl" href="/paste/file?job='+JOB+'&id='+x.id+'">تحميل كملف</a></div>'
+      +'<label class="dl" style="text-align:center;cursor:pointer;font-weight:400">⬆ رفع ملف الرد (لو Claude رد بملف)<input type="file" data-a="file" accept=".json,.txt,.md,text/*,application/json" hidden></label>'
+      +'<textarea rows="4" style="width:100%;box-sizing:border-box;font:inherit" placeholder="الصق رد Claude هنا"></textarea>'
+      +'<div class="row"><button type="button" data-a="save">حفظ الرد</button><span class="m"></span></div></div>').join('');
+    $('parts').querySelectorAll('[data-id]').forEach(d=>{const id=d.dataset.id,m=d.querySelector('.m');
+      d.querySelector('[data-a=copy]').onclick=async()=>{const t=await (await fetch('/paste/text?job='+JOB+'&id='+id)).text();
+        m.textContent=(await copyText(t))?'✓ اتنسخت — الصقها في Claude':'✗ النسخ ما اشتغلش، استخدم «تحميل كملف»';};
+      d.querySelector('[data-a=file]').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+        d.querySelector('textarea').value=await f.text();e.target.value='';d.querySelector('[data-a=save]').click();};
+      d.querySelector('[data-a=save]').onclick=async()=>{const t=d.querySelector('textarea').value;if(!t.trim()){m.textContent='الصق الرد الأول';return}
+        m.textContent='...';const r=await (await fetch('/paste',{method:'POST',body:JSON.stringify({job:JOB,id,text:t})})).json();
+        m.textContent=(r.ok?'✓ ':'✗ ')+r.msg;m.className='m'+(r.ok?'':' er');};});}
+  P.parts.forEach(x=>{const d=$('parts').querySelector('[data-id="'+x.id+'"]');if(d&&P.ok[x.id]){const m=d.querySelector('.m');if(!m.textContent.startsWith('✓'))m.textContent='✓ '+P.ok[x.id]}});}
+async function poll(){
+  let s;try{s=await (await fetch('/status?job='+JOB)).json()}catch(e){return}
+  $('log').textContent=s.log.join('\\n');$('log').scrollTop=1e9;$('pb').style.width=(s.prog*100)+'%';
+  $('go').textContent=s.done?'تحديث ملف جديد':(s.paste?'مستني ردود Claude…':'جاري التحديث… '+Math.round(s.prog*100)+'%');
+  showPaste(s.paste);
+  if(!s.done)return;
+  clearInterval(TIMER);$('stop').hidden=true;$('stop').disabled=false;
+  if(s.error){$('log').className='er'}
+  if(s.result){const R=s.result;
+    $('rvbtn').href='/review?f='+encodeURIComponent(R.folder);
+    $('finbtn').onclick=()=>finalize(R.folder,$('finmsg'));
+    $('files').innerHTML=R.files.map(f=>'<a class="dl" href="#" data-f="'+esc(f)+'">فتح: '+esc(f)+'</a>').join('');
+    document.querySelectorAll('a.dl').forEach(a=>a.onclick=e=>{e.preventDefault();fetch('/open?job='+JOB+'&f='+encodeURIComponent(a.dataset.f))});
+    const li=(id,a)=>$(id).innerHTML=(a.length?a:['لا يوجد']).map(x=>'<li>'+esc(x)+'</li>').join('');
+    const lip=(id,a)=>$(id).innerHTML=(a.length?a:[{text:'لا يوجد'}]).map(x=>'<li>'+esc(x.text)+(x.page?' <a class="pg" target="_blank" href="/rv/pdf?f='+encodeURIComponent(R.folder)+'&src='+(x.src==='cr'?'cr':'pdf')+'&p='+x.page+'#page='+x.page+'">فتح الموضع ('+(x.src==='cr'?'السجل':'التقرير')+' ص '+x.page+')</a>':'')+'</li>').join('');
+    lip('conf',R.conflicts);lip('flags',R.flags);li('del',R.deleted.map(x=>x+' …'));li('delr',R.deleted_rows);$('res').hidden=false;}
+  JOB=null;$('go').disabled=!ready();}
+</script></body></html>"""
+
+
+def page():
+    vl = '<br>'.join('نسخة %s — اتعملت %s' % v for v in VERSIONS)
+    from engine.llm import PROVIDERS
+    provs = '<option value="manual">بدون مفتاح — Claude العادي (نسخ ولصق)</option>' + ''.join(
+        '<option value="%s">%s</option>' % (k, v['name']) for k, v in PROVIDERS.items())
+    pj = {k: {'models': v['models'], 'keys_url': v['keys_url']} for k, v in PROVIDERS.items()}
+    pj['manual'] = {'models': [], 'keys_url': ''}
+    pj = json.dumps(pj, ensure_ascii=False)
+    return PAGE.replace('%V0%', V0).replace('%D0%', D0).replace('%VERLIST%', vl).replace('%PROVS%', provs).replace('%PROVJSON%', pj)
+
+
+def parse_multipart(handler):
+    n = int(handler.headers.get('Content-Length', '0') or 0)
+    raw = handler.rfile.read(n)
+    msg = BytesParser(policy=email_default).parsebytes(
+        b'Content-Type: ' + handler.headers.get('Content-Type', '').encode() + b'\r\n\r\n' + raw)
+    fields, files = {}, {}
+    for part in msg.iter_parts():
+        name = part.get_param('name', header='content-disposition')
+        fn = part.get_filename()
+        data = part.get_payload(decode=True) or b''
+        if fn:
+            files[name] = (fn, data)
+        else:
+            fields[name] = data.decode('utf-8', 'replace')
+    return fields, files
+
+
+OUT_LOCK = threading.Lock()
+
+
+class Job:
+    def __init__(self, jid):
+        self.id, self.log, self.prog, self.done, self.error, self.result = jid, [], 0.0, False, None, None
+        self.stopped = False
+        self.dir = os.path.join(WORK, jid)
+        self.out = None
+        self.pdfs = {}
+        self.paste = None          # no-key mode: {'round', 'parts', 'state'} while waiting for Claude's replies
+        self.pasted = threading.Event()
+
+    def say(self, m):
+        self.log.append(str(m))
+
+
+def worker(job, fields, files):
+    try:
+        from engine import engine
+        os.makedirs(job.dir, exist_ok=True)
+        paths = {}
+        for k, (fn, data) in files.items():
+            p = os.path.join(job.dir, k + os.path.splitext(fn)[1].lower())
+            with open(p, 'wb') as f:
+                f.write(data)
+            paths[k] = p
+        pdf_name = files['pdf'][0]
+        base = safe_name(os.path.splitext(pdf_name)[0])
+        out = os.path.join(out_root(), base)
+        with OUT_LOCK:      # two runs of the same file at once must never share a folder
+            if os.path.exists(out):
+                stamp = out + ' ' + time.strftime('%Y-%m-%d %H-%M')
+                out, n = stamp, 2
+                while os.path.exists(out):
+                    out = '%s (%d)' % (stamp, n); n += 1
+            os.makedirs(out)
+        job.out = out
+        src_pdfs = {}
+        for k in ('pdf', 'cr'):
+            fn = os.path.basename(files[k][0]) or (k + '.pdf')
+            dst = os.path.join(out, fn)
+            if os.path.abspath(dst) in src_pdfs.values():
+                dst = os.path.join(out, k + '_' + fn)
+            shutil.copyfile(paths[k], dst); src_pdfs[k] = os.path.abspath(dst)
+        job.pdfs = src_pdfs
+        xl_name = os.path.basename(files['xl'][0])
+        xl_copy = os.path.join(out, xl_name)
+        shutil.copyfile(paths['xl'], xl_copy)
+        tpl = paths.get('tpl') or os.path.join(CONFIG_DIR, 'template.docx')
+        from engine.manual import NeedPaste
+        while True:
+            try:
+                res = engine.run(src_pdfs['pdf'], src_pdfs['cr'], xl_copy, tpl, out, fields.get('key', ''), fields.get('model', MODELS[0][0]),
+                                 log=job.say, progress=lambda x: setattr(job, 'prog', float(x)), stop=lambda: job.stopped,
+                                 xlsx_name=xl_name, out_base=base, provider=fields.get('provider', 'claude'),
+                                 effort=fields.get('effort') or None, batch=bool(fields.get('batch')),
+                                 state_dir=os.path.join(APPDIR, 'batches'))
+                break
+            except NeedPaste as need:
+                # wait for the user to bring Claude's replies, then run again (answers are kept in the state file)
+                job.pasted.clear()
+                job.paste = {'round': need.round, 'parts': need.parts, 'state': need.state_path, 'ok': {}}
+                job.say('مستني ردود Claude: انسخ الرسالة اللي ظاهرة، ابعتها لـClaude، والصق رده.' if need.round == 1 else
+                        'تمام. فاضل %d رسالة تانية في نفس المحادثة.' % len(need.parts))
+                while not job.pasted.wait(1):
+                    if job.stopped:
+                        raise RuntimeError('اتوقف بطلبك. لو شغّلت نفس الملفات تاني هيكمل من آخر رد لصقته.')
+                job.paste = None
+                job.say('جاري التكملة...')
+        fl = [os.path.basename(res['docx']), os.path.basename(res['notes'])] + ([os.path.basename(res['pdf'])] if res.get('pdf') else [])
+        job.result = {'folder': os.path.basename(out), 'files': fl, 'conflicts': res['conflicts'], 'flags': res['flags'],
+                      'deleted': res['deleted'], 'deleted_rows': res['deleted_rows']}
+        u = res.get('usage') or {}
+        job.say('الملفات في: ' + out)
+        if fields.get('provider') != 'manual':
+            job.say('استخدام النموذج: %s توكن دخل، %s خرج، %s من الكاش.' % (u.get('in', 0), u.get('out', 0), u.get('cache_read', 0))
+                    + (' ومن الدفعة (بنص السعر): %s دخل، %s خرج.' % (u.get('batch_in', 0), u.get('batch_out', 0)) if u.get('batch_in') else ''))
+        open_path(out)
+    except Exception as ex:
+        job.error = str(ex)
+        job.say('خطأ: ' + str(ex))
+        err(traceback.format_exc())
+        job.say('التفاصيل محفوظة في: ' + ERRLOG)
+    finally:
+        job.done = True
+        try:
+            shutil.rmtree(job.dir, ignore_errors=True)
+        except Exception:
+            pass
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *a):
+        pass
+
+    def _send(self, code, body, ctype='application/json; charset=utf-8'):
+        if isinstance(body, (dict, list)):
+            body = json.dumps(body, ensure_ascii=False)
+        b = body.encode('utf-8') if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(b)))
+        self.send_header('Cache-Control', 'no-store')
+        self.end_headers()
+        self.wfile.write(b)
+
+    def _json(self):
+        n = int(self.headers.get('Content-Length', '0') or 0)
+        try:
+            return json.loads(self.rfile.read(n).decode('utf-8') or '{}')
+        except Exception:
+            return {}
+
+    def do_GET(self):
+        u = urlparse(self.path); q = parse_qs(u.query)
+        if u.path in ('/', '/index.html'):
+            return self._send(200, page(), 'text/html; charset=utf-8')
+        if u.path == '/update/check':
+            import updater
+            return self._send(200, updater.check(VERSION_NUM))
+        if u.path == '/cfg':
+            return self._send(200, load_cfg())
+        if u.path == '/status':
+            j = JOBS.get(q.get('job', [''])[0])
+            if not j:
+                return self._send(404, {'error': 'no job'})
+            pa = j.paste and {'round': j.paste['round'], 'ok': j.paste['ok'],
+                              'parts': [{k: v for k, v in x.items() if k != 'text'} for x in j.paste['parts']]}
+            return self._send(200, {'log': j.log[-300:], 'prog': j.prog, 'done': j.done, 'error': j.error, 'result': j.result, 'paste': pa})
+        if u.path in ('/paste/text', '/paste/file'):
+            j = JOBS.get(q.get('job', [''])[0]); pid = q.get('id', [''])[0]
+            part = next((x for x in (j.paste or {}).get('parts', []) if x['id'] == pid), None) if j else None
+            if not part:
+                return self._send(404, {'error': 'not found'})
+            if u.path == '/paste/text':
+                return self._send(200, part['text'], 'text/plain; charset=utf-8')
+            b = part['text'].encode('utf-8')
+            self.send_response(200)
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
+            self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote('رسالة_لـClaude_%s.txt' % pid))
+            self.send_header('Content-Length', str(len(b)))
+            self.end_headers(); self.wfile.write(b)
+            return
+        if u.path == '/dictionary':
+            from dict_page import DICT
+            return self._send(200, DICT, 'text/html; charset=utf-8')
+        if u.path == '/dict':
+            from engine import dictionary
+            return self._send(200, {'entries': dictionary.load()})
+        if u.path == '/review':
+            from review_page import REVIEW
+            return self._send(200, REVIEW, 'text/html; charset=utf-8')
+        if u.path == '/rv/list':
+            return self._send(200, rv_list())
+        if u.path in ('/rv/data', '/rv/pdf', '/rv/open'):
+            d = review_dir(q.get('f', [''])[0])
+            if not d:
+                return self._send(404, {'error': 'المراجعة مش موجودة'})
+            with RV_LOCK:
+                r = rv_load(d)
+            if u.path == '/rv/data':
+                return self._send(200, r)
+            if u.path == '/rv/open':
+                p = os.path.join(d, os.path.basename(r.get('docx', '')))
+                if os.path.exists(p):
+                    open_path(p)
+                return self._send(200, {'ok': True})
+            fn = os.path.basename(r.get('cr' if q.get('src', [''])[0] == 'cr' else 'pdf', ''))
+            p = os.path.join(d, fn)
+            if fn and os.path.exists(p):
+                with open(p, 'rb') as fh:
+                    return self._send(200, fh.read(), 'application/pdf')
+            return self._send(404, {'error': 'not found'})
+        if u.path.startswith('/pdf/'):
+            parts = u.path.split('/')
+            j = JOBS.get(parts[2] if len(parts) > 2 else '')
+            src = 'cr' if len(parts) > 3 and parts[3] == 'cr' else 'pdf'
+            p = j.pdfs.get(src) if j else None
+            if p and os.path.exists(p):
+                with open(p, 'rb') as fh:
+                    return self._send(200, fh.read(), 'application/pdf')
+            return self._send(404, {'error': 'not found'})
+        if u.path == '/stop':
+            j = JOBS.get(q.get('job', [''])[0])
+            if j:
+                j.stopped = True; j.say('جاري الإيقاف...')
+            return self._send(200, {'ok': True})
+        if u.path == '/open':
+            what = q.get('what', [''])[0]
+            if what == 'gloss':
+                open_path(os.path.join(CONFIG_DIR, 'glossary.json'))
+            elif what == 'out':
+                os.makedirs(out_root(), exist_ok=True); open_path(out_root())
+            else:
+                j = JOBS.get(q.get('job', [''])[0]); fn = os.path.basename(q.get('f', [''])[0])
+                if j and j.out and fn and os.path.exists(os.path.join(j.out, fn)):
+                    open_path(os.path.join(j.out, fn))
+            return self._send(200, {'ok': True})
+        return self._send(404, {'error': 'not found'})
+
+    def do_POST(self):
+        u = urlparse(self.path)
+        if u.path in ('/dict', '/dict/add', '/dict/test'):
+            from engine import dictionary
+            q = self._json()
+            try:
+                if u.path == '/dict/test':
+                    return self._send(200, {'out': dictionary.Matcher(dictionary.load()).apply(q.get('text', ''))})
+                if u.path == '/dict/add':
+                    w, r = ' '.join(str(q.get('wrong', '')).split()), ' '.join(str(q.get('right', '')).split())
+                    if not w or not r or w == r:
+                        return self._send(200, {'ok': False, 'error': 'اكتب الغلط والصح'})
+                    ents = [e for e in dictionary.load() if e['wrong'] != w]
+                    ents.insert(0, {'wrong': w, 'right': r, 'en': '', 'except': []})
+                    return self._send(200, {'ok': True, 'count': len(dictionary.save(ents))})
+                return self._send(200, {'ok': True, 'count': len(dictionary.save(q.get('entries') or []))})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': str(ex)})
+        if u.path == '/rv/final':
+            q = self._json(); d = review_dir(q.get('f'))
+            if not d:
+                return self._send(404, {'ok': False, 'error': 'المراجعة مش موجودة'})
+            return self._send(200, make_final(d))
+        if u.path == '/rv/mark':
+            q = self._json(); d = review_dir(q.get('f'))
+            if not d:
+                return self._send(404, {'ok': False})
+            with RV_LOCK:
+                r = rv_load(d); r.setdefault('done', {})[str(q.get('id'))] = bool(q.get('done'))
+                json.dump(r, open(os.path.join(d, 'مراجعة.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+            return self._send(200, {'ok': True})
+        if u.path == '/test':
+            q = self._json()
+            try:
+                from engine.llm import make
+                make(q.get('provider', 'claude'), q.get('key', ''), q.get('model', '')).test()
+                remember(q.get('provider', 'claude'), q.get('key', ''), q.get('model', ''))
+                return self._send(200, {'ok': True})
+            except Exception as ex:
+                return self._send(200, {'ok': False, 'error': str(ex)})
+        if u.path == '/update/apply':
+            if any(not j.done for j in JOBS.values()):
+                return self._send(200, {'ok': False, 'error': 'فيه تحديث تقرير شغال. استنى لما يخلص وبعدين حدّث.'})
+            try:
+                import updater
+                updater.apply()
+                updater.restart()
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': 'التحديث فشل والنسخة الحالية زي ما هي: %s' % ex})
+            threading.Timer(1.5, lambda: os._exit(0)).start()
+            return self._send(200, {'ok': True})
+        if u.path == '/paste':
+            q2 = self._json()
+            j = JOBS.get(q2.get('job', ''))
+            if not j or not j.paste:
+                return self._send(200, {'ok': False, 'msg': 'مفيش رسالة مستنية رد دلوقتي.'})
+            pid = q2.get('id', '')
+            part = next((x for x in j.paste['parts'] if x['id'] == pid), None)
+            if not part:
+                return self._send(200, {'ok': False, 'msg': 'رسالة مش معروفة.'})
+            from engine.manual import check_reply
+            ok, msg = check_reply(q2.get('text', ''), pid, part.get('expect'))
+            if ok:
+                sp = j.paste.get('state')
+                try:
+                    with open(sp, encoding='utf-8') as fh:
+                        st = json.load(fh)
+                except (OSError, ValueError, TypeError):
+                    st = {}
+                st.setdefault('answers', {})[pid] = q2.get('text', '')
+                if sp:
+                    with open(sp, 'w', encoding='utf-8') as fh:
+                        json.dump(st, fh, ensure_ascii=False)
+                j.paste['ok'][pid] = msg
+                if all(x['id'] in j.paste['ok'] for x in j.paste['parts']):
+                    j.pasted.set()
+            return self._send(200, {'ok': ok, 'msg': msg})
+        if u.path == '/run':
+            try:
+                fields, files = parse_multipart(self)
+                for k, nm in (('pdf', 'PDF التقرير'), ('cr', 'السجل التجاري'), ('xl', 'الإكسيل')):
+                    if k not in files:
+                        return self._send(200, {'ok': False, 'error': 'اختار ملف ' + nm})
+                manual = fields.get('provider') == 'manual'
+                if not manual and not fields.get('key', '').strip():
+                    return self._send(200, {'ok': False, 'error': 'اكتب مفتاح API'})
+                remember(fields.get('provider', 'claude'), fields.get('key', ''), fields.get('model', ''),
+                         batch=bool(fields.get('batch')), effort=fields.get('effort', 'low'))
+                jid = time.strftime('job%Y%m%d-%H%M%S-') + uuid.uuid4().hex[:6]
+                job = Job(jid); JOBS[jid] = job
+                job.say('بدأ التحديث.' + ('' if manual else ' الخطوة الأطول هي الترجمة (حوالي 10 إلى 30 دقيقة حسب حجم التقرير).'))
+                threading.Thread(target=worker, args=(job, fields, files), daemon=True).start()
+                return self._send(200, {'ok': True, 'job': jid})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': 'تعذّر بدء التحديث: %s' % ex})
+        return self._send(404, {'error': 'not found'})
+
+
+def free_port():
+    s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
+
+
+def serve(port=None, open_browser=True):
+    port = port or free_port()
+    srv = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    url = 'http://127.0.0.1:%d/' % port
+    if open_browser:
+        threading.Thread(target=lambda: (time.sleep(0.8), webbrowser.open(url)), daemon=True).start()
+    print('برنامج الترجمة يعمل على', url)
+    srv.serve_forever()
+
+
+if __name__ == '__main__':
+    serve(int(sys.argv[1]) if len(sys.argv) > 1 else None, open_browser=False)

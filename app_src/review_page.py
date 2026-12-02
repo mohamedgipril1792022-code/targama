@@ -1,0 +1,87 @@
+# -*- coding: utf-8 -*-
+"""Review screen: the changed Arabic item on one side, the matching English PDF page on the other."""
+REVIEW = r"""<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مراجعة — برنامج الترجمة</title>
+<style>
+:root{--bg:#f4f2ec;--fg:#1d1d1b;--mut:#6b6a63;--card:#fff;--bd:#dcd9cf;--ac:#2f5d50;--acf:#fff;--y:#fff2a8;--g:#bfe8c2;--r:#f6d5d5}
+@media (prefers-color-scheme:dark){:root{--bg:#141517;--fg:#ecebe6;--mut:#a09f97;--card:#222427;--bd:#3a3d41;--ac:#7fc0aa;--acf:#10201a;--y:#5a4d10;--g:#1f4a2a;--r:#4a2222}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}body{background:var(--bg);color:var(--fg);font:15px/1.6 "Segoe UI",Tahoma,sans-serif;display:flex;flex-direction:column}
+header{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:8px 14px;border-bottom:1px solid var(--bd);background:var(--card)}
+header h1{font-size:1.05rem;margin:0;flex:1;min-width:200px}.cnt{color:var(--mut);font-size:.9rem}
+select,button{font:inherit}select{padding:5px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg)}
+.bar{height:4px;background:var(--bd)}.bar i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s}
+main{flex:1;display:grid;grid-template-columns:minmax(340px,44%) 1fr;min-height:0}
+#side{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--bd)}
+#card{flex:1;overflow:auto;padding:16px 18px}
+.meta{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.badge{font-size:.8rem;padding:1px 9px;border-radius:20px;border:1px solid var(--bd)}
+.b-new,.b-newtable{background:var(--g)}.b-edit,.b-table,.b-conflict{background:var(--y)}.b-flag{background:var(--card)}.b-deleted{background:var(--r)}
+.sec{color:var(--mut);font-size:.9rem}
+.ar{font-family:"Sakkal Majalla","Traditional Arabic","Segoe UI",sans-serif;font-size:21px;line-height:1.8;background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 14px}
+.ar table{border-collapse:collapse;width:100%;font-size:18px}.ar td{border:1px solid var(--bd);padding:2px 6px;vertical-align:top}
+mark.y{background:var(--y);color:inherit}mark.g{background:var(--g);color:inherit}
+details{margin-top:10px;color:var(--mut)}details .ar{color:var(--fg);font-size:18px}
+.done-tag{color:var(--ac);font-weight:600}
+#nav{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--bd);background:var(--card);flex-wrap:wrap}
+#nav button{flex:1;min-width:110px;padding:10px;border-radius:10px;border:1px solid var(--ac);background:transparent;color:var(--ac);font-weight:600;cursor:pointer}
+#nav button.main{background:var(--ac);color:var(--acf)}
+#pdfwrap{position:relative;min-height:0}#pdf{width:100%;height:100%;border:0;background:#888}
+#nopage{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--mut);background:var(--bg)}
+.hint{font-size:.8rem;color:var(--mut);padding:0 14px 8px;background:var(--card)}
+#copied{color:var(--ac);font-size:.85rem}
+@media (max-width:900px){main{grid-template-columns:1fr;grid-template-rows:auto 60vh}}
+</style></head><body>
+<header><h1 id="ttl">مراجعة</h1><span class="cnt" id="cnt"></span>
+<select id="flt"><option value="todo">اللي لسه ما اتراجعش</option><option value="all">كل البنود</option><option value="new">الجديد (أخضر)</option><option value="edit">المعدّل (أصفر)</option><option value="note">الملاحظات والفروق</option><option value="deleted">المحذوف</option></select>
+<button id="fin" style="padding:5px 12px;border:0;border-radius:8px;background:var(--ac);color:var(--acf);font-weight:600;cursor:pointer">تسليم نهائي</button>
+<button id="openw" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer">فتح ملف الورد</button></header>
+<div class="bar"><i id="pb"></i></div>
+<main><section id="side"><div id="card"></div>
+<div id="nav"><button id="prev">→ السابق</button><button id="ok" class="main">✓ تمام والتالي</button><button id="next">التالي ←</button><button id="copy">نسخ النص للبحث في Word</button><button id="adddict">أضف كلمة للقاموس</button></div>
+<div class="hint">اختصارات: Enter = تمام والتالي · السهم الشمال = التالي · السهم اليمين = السابق · <span id="copied"></span></div></section>
+<section id="pdfwrap"><iframe id="pdf" title="PDF"></iframe><div id="nopage">البند ده مالوش صفحة مقابلة في الـPDF.</div></section></main>
+<script>
+const $=id=>document.getElementById(id);const F=new URLSearchParams(location.search).get('f');
+let D=null,LIST=[],POS=0,CUR_SRC=null,CUR_PAGE=null;
+const KIND={new:'جديد',newtable:'جدول جديد',edit:'معدّل',table:'جدول معدّل',conflict:'فرق أرقام',flag:'ملاحظة',deleted:'محذوف'};
+const grp=k=>({new:'new',newtable:'new',edit:'edit',table:'edit',conflict:'note',flag:'note',deleted:'deleted'}[k]);
+async function load(){D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();$('ttl').textContent='مراجعة — '+D.title;build(true)}
+function build(first){const f=$('flt').value,cur=LIST[POS];
+  LIST=D.items.filter(it=>f==='all'||(f==='todo'?!D.done[it.id]:grp(it.kind)===f));
+  POS=Math.max(0,cur?LIST.findIndex(x=>x.id===cur.id):0);if(POS<0)POS=0;show()}
+function stats(){const n=D.items.length,d=Object.keys(D.done).filter(k=>D.done[k]).length;
+  $('cnt').textContent=(LIST.length?('بند '+(POS+1)+' من '+LIST.length+' · '):'')+'اتراجع '+d+' من '+n;$('pb').style.width=(n?d/n*100:0)+'%'}
+function show(){stats();const it=LIST[POS];
+  if(!it){$('card').innerHTML='<p style="font-size:1.1rem">'+(D.items.length&&Object.keys(D.done).length>=D.items.length?'✓ خلصت مراجعة كل البنود.':'مفيش بنود هنا.')+'</p>';return}
+  let h='<div class="meta"><span class="badge b-'+it.kind+'">'+KIND[it.kind]+'</span>'+(it.title?'<span class="sec">'+esc(it.title)+'</span>':'')+(it.page?'<span class="sec">· '+(it.src==='cr'?'السجل':'التقرير')+' ص '+it.page+'</span>':'')+(D.done[it.id]?'<span class="done-tag">✓ اتراجع</span>':'')+'</div>';
+  h+='<div class="ar">'+it.html+'</div>';
+  if(it.before)h+='<details><summary>النص في القالب قبل التعديل</summary><div class="ar">'+esc(it.before)+'</div></details>';
+  $('card').innerHTML=h;$('card').scrollTop=0;
+  if(it.page){$('nopage').style.display='none';const src=it.src==='cr'?'cr':'pdf';
+    if(src!==CUR_SRC||it.page!==CUR_PAGE){$('pdf').src='/rv/pdf?f='+encodeURIComponent(F)+'&src='+src+'&p='+it.page+'#page='+it.page+'&view=FitH';CUR_SRC=src;CUR_PAGE=it.page}}
+  else $('nopage').style.display='flex'}
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+function go(d){if(!LIST.length)return;POS=Math.min(LIST.length-1,Math.max(0,POS+d));show()}
+async function ok(){const it=LIST[POS];if(!it)return;D.done[it.id]=true;
+  fetch('/rv/mark',{method:'POST',body:JSON.stringify({f:F,id:it.id,done:true})});
+  if($('flt').value==='todo'){LIST.splice(POS,1);if(POS>=LIST.length)POS=Math.max(0,LIST.length-1);show()}else go(1)}
+$('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);$('ok').onclick=ok;$('flt').onchange=()=>build();
+$('openw').onclick=()=>fetch('/rv/open?f='+encodeURIComponent(F));
+$('copy').onclick=async()=>{const it=LIST[POS];if(!it)return;const t=document.createElement('div');t.innerHTML=it.html;
+  let s=(t.textContent||'').replace(/\s+/g,' ').trim();s=s.split(' ').slice(0,8).join(' ');
+  try{await navigator.clipboard.writeText(s);$('copied').textContent='اتنسخ: الصقه في بحث Word (Ctrl+F)'}catch(e){$('copied').textContent='النسخ مش متاح'}
+  setTimeout(()=>$('copied').textContent='',4000)};
+document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key==='Enter'){e.preventDefault();ok()}else if(e.key==='ArrowLeft')go(1);else if(e.key==='ArrowRight')go(-1)});
+$('fin').onclick=async()=>{const left=D.items.length-Object.values(D.done).filter(Boolean).length;
+  if(!confirm((left?'لسه فيه '+left+' بند ما اتراجعش.\n':'')+'احفظ أي تعديلات عملتها في ملف الورد الأول.\nأعمل نسخة التسليم النهائي (من غير ألوان ولا ملاحظات)؟'))return;
+  $('copied').textContent='جاري عمل الملف النهائي...';
+  const r=await (await fetch('/rv/final',{method:'POST',body:JSON.stringify({f:F})})).json();
+  $('copied').textContent=r.ok?'✓ اتعمل '+r.files.join(' و ')+' في نفس الفولدر':'✗ '+r.error};
+$('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
+  const w=prompt('الكلمة الغلط (حدّدها بالماوس قبل ما تدوس، أو اكتبها):',sel);if(!w||!w.trim())return;
+  const r=prompt('الصح بدل «'+w.trim()+'»:','');if(!r||!r.trim())return;
+  const j=await (await fetch('/dict/add',{method:'POST',body:JSON.stringify({wrong:w,right:r})})).json();
+  $('copied').textContent=j.ok?'✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية':'✗ '+j.error;setTimeout(()=>$('copied').textContent='',5000)};
+load();
+</script></body></html>"""
