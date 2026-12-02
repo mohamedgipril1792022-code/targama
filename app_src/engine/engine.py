@@ -749,6 +749,11 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                 os.remove(f)
             except OSError:
                 pass
+        try:                                   # untouched copy, to learn the user's word fixes at delivery
+            from . import learn
+            learn.keep_original(out_path)
+        except Exception:
+            pass
 
         # ---- 8) report ----
         rep_path = os.path.join(out_dir, base + '_ملاحظات.docx')

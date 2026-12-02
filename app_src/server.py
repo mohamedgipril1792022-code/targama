@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -122,8 +122,14 @@ def make_final(d):
             finally:
                 if ws is not None:
                     ws.close()
+        sug = []
+        try:
+            from engine import learn, dictionary
+            sug = learn.suggestions(src, [e.get('wrong') for e in dictionary.load()])
+        except Exception:
+            err(traceback.format_exc())
         open_path(d)
-        return {'ok': True, 'files': files, 'removed': n, 'note': note}
+        return {'ok': True, 'files': files, 'removed': n, 'note': note, 'suggest': sug}
     except PermissionError:
         return {'ok': False, 'error': 'ملف "النهائي" مفتوح في Word. اقفله وجرّب تاني.'}
     except Exception as ex:
@@ -238,7 +244,16 @@ async function finalize(f,box){
   if(!confirm((left?'لسه فيه '+left+' بند ما اتراجعش.\\n':'')+'احفظ أي تعديلات عملتها في ملف الورد الأول.\\nأعمل نسخة التسليم النهائي دلوقتي؟'))return;
   box.textContent='جاري عمل الملف النهائي...';
   const r=await (await fetch('/rv/final',{method:'POST',body:JSON.stringify({f})})).json();
-  box.textContent=r.ok?('✓ اتعمل: '+r.files.join(' و ')+' — في نفس الفولدر. اتشال '+r.removed.hl+' تظليل و'+r.removed.cm+' تعليق و'+r.removed.link+' لينك.'+(r.note?' '+r.note:'')):('✗ '+r.error);}
+  box.textContent=r.ok?('✓ اتعمل: '+r.files.join(' و ')+' — في نفس الفولدر. اتشال '+r.removed.hl+' تظليل و'+r.removed.cm+' تعليق و'+r.removed.link+' لينك.'+(r.note?' '+r.note:'')):('✗ '+r.error);
+  if(r.ok)learnBox(r.suggest,box);}
+function learnBox(S,after){if(!S||!S.length)return;const d=document.createElement('div');d.className='card';d.style.border='2px solid #d9a400';
+  d.innerHTML='<b>الكلمات اللي غيّرتها في الورد</b><p class="s" style="margin:.3em 0 .5em">علّم على اللي عايزه يتصلح لوحده في التقارير الجاية:</p>'
+   +S.map((x,i)=>'<label style="display:block;font-weight:400;margin:.3em 0"><input type="checkbox" data-i="'+i+'"> '+esc(x.wrong)+' ← <b>'+esc(x.right)+'</b>'+(x.n>1?' <small>('+x.n+' مرات)</small>':'')+'</label>').join('')
+   +'<button type="button">أضف للقاموس</button> <span class="m"></span>';
+  after.after(d);d.querySelector('button').onclick=async()=>{const ch=[...d.querySelectorAll('input:checked')].map(c=>S[+c.dataset.i]);
+    if(!ch.length){d.querySelector('.m').textContent='علّم على كلمة الأول';return}let ok=0;
+    for(const x of ch){const j=await (await fetch('/dict/add',{method:'POST',body:JSON.stringify({wrong:x.wrong,right:x.right})})).json();if(j.ok)ok++}
+    d.querySelector('.m').textContent='✓ اتضاف '+ok+' للقاموس';d.querySelector('button').disabled=true;};}
 const NEED={pdf:'PDF التقرير',cr:'السجل التجاري',xl:'الإكسيل'};
 function ready(){const miss=Object.keys(NEED).filter(k=>!$(k).files[0]).map(k=>NEED[k]);
   $('need').textContent=miss.length?'ناقص: '+miss.join('، '):'';return !miss.length}
