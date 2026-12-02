@@ -22,6 +22,9 @@ mark{background:var(--y);color:inherit}#tout{margin-top:8px;font-size:1.05rem}
 <div class="card"><div class="row"><input id="q" placeholder="بحث..." style="flex:1;min-width:200px"><button class="main" id="add">+ إضافة كلمة</button><span id="st"></span></div></div>
 <div class="card"><table><thead><tr><th>الغلط</th><th>الصح</th><th>الإنجليزي (اختياري)</th><th>استثناءات (اختياري)</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
 <div class="card"><label><b>جرّب القاموس على جملة</b></label><div class="row" style="margin-top:6px"><input id="tin" placeholder="مثلاً: إجمالي الأصول والالتزامات المتداولة" style="flex:1;min-width:240px"><button id="tbtn">جرّب</button></div><div id="tout"></div></div>
+<div class="card"><label><b>صياغاتك المحفوظة</b> <span id="mcount" class="s"></span></label>
+<p class="s" style="margin:.3em 0">فقرات عدّلتها قبل التسليم النهائي. لما البرنامج يكتب نفس الفقرة تاني، بيحط صياغتك (بالأرقام الجديدة) ويعلّمها أصفر.</p>
+<div id="mlist"></div><div class="row" style="margin-top:6px"><button class="del" id="mall" hidden>مسح كل الصياغات</button></div></div>
 </main><script>
 const $=id=>document.getElementById(id);let E=[],T=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -41,4 +44,9 @@ $('tbtn').onclick=async()=>{const r=await (await fetch('/dict/test',{method:'POS
   $('tout').innerHTML=r.out===$('tin').value?'مفيش تغيير.':diff($('tin').value,r.out)};
 function diff(a,b){const A=a.split(' '),B=b.split(' ');if(A.length!==B.length)return esc(b);return B.map((w,i)=>w!==A[i]?'<mark>'+esc(w)+'</mark>':esc(w)).join(' ')}
 load();
+async function mload(){const m=await (await fetch('/mem')).json();$('mcount').textContent='('+m.items.length+')';$('mall').hidden=!m.items.length;
+  $('mlist').innerHTML=m.items.length?m.items.map((x,i)=>'<div style="border-top:1px solid var(--bd);padding:8px 0"><div class="s">كان: '+esc(x.before)+'</div><div>بقى: <b>'+esc(x.after)+'</b></div><div class="row" style="margin-top:4px"><small class="s">'+x.date+'</small><button class="del" data-k="'+i+'">مسح</button></div></div>').join(''):'<p class="s">لسه مفيش. هتتحفظ لوحدها لما تعدّل في الورد وتدوس «تسليم نهائي».</p>';
+  $('mlist').querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{await fetch('/mem/del',{method:'POST',body:JSON.stringify({key:m.items[+b.dataset.k].key})});mload()});}
+$('mall').onclick=async()=>{if(!confirm('مسح كل الصياغات المحفوظة؟'))return;await fetch('/mem/del',{method:'POST',body:JSON.stringify({all:true})});mload()};
+mload();
 </script></body></html>"""

@@ -476,6 +476,7 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
             log('التقرير صور (scan): هيتبعت للنموذج كملف يقراه مباشرة.')
             pdf_block = {'type': 'document', 'source': {'type': 'base64', 'media_type': 'application/pdf', 'data': pdf_b64(pdf_path)}}
         reg_flags = []
+        rg = {}
         cr_block = None
         try:
             from . import register
@@ -687,6 +688,11 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         fix_header_units(E)
 
         # ---- 5) fixed wording, brackets ----
+        try:                                   # paragraphs the user rewrote in earlier reports
+            from . import memory
+            memory.apply_wording(E, log)
+        except Exception as ex:
+            log('تنبيه: الصياغات المحفوظة ما اتطبقتش (%s).' % ex)
         n1 = E.apply_dictionary(matcher.apply)
         n2 = E.fix_parens()
         E.normalize_font('Sakkal Majalla', 24)
@@ -768,7 +774,8 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
             for i, it in enumerate(items):
                 it['id'] = i
             json.dump({'title': base, 'docx': os.path.basename(out_path), 'notes': os.path.basename(rep_path),
-                       'pdf': os.path.basename(pdf_path), 'cr': os.path.basename(cr_path), 'items': items, 'done': {}},
+                       'pdf': os.path.basename(pdf_path), 'cr': os.path.basename(cr_path), 'items': items, 'done': {},
+                       'company': {'name_ar': (rg or {}).get('name_ar') or '', 'cr': (rg or {}).get('cr_number') or ''}},
                       open(os.path.join(out_dir, 'مراجعة.json'), 'w', encoding='utf-8'), ensure_ascii=False)
         except Exception:
             log('تعذّر حفظ بيانات المراجعة: ' + traceback.format_exc()[-300:])

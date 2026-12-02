@@ -77,7 +77,7 @@ $('fin').onclick=async()=>{const left=D.items.length-Object.values(D.done).filte
   if(!confirm((left?'لسه فيه '+left+' بند ما اتراجعش.\n':'')+'احفظ أي تعديلات عملتها في ملف الورد الأول.\nأعمل نسخة التسليم النهائي (من غير ألوان ولا ملاحظات)؟'))return;
   $('copied').textContent='جاري عمل الملف النهائي...';
   const r=await (await fetch('/rv/final',{method:'POST',body:JSON.stringify({f:F})})).json();
-  $('copied').textContent=r.ok?'✓ اتعمل '+r.files.join(' و ')+' في نفس الفولدر':'✗ '+r.error;
+  $('copied').textContent=r.ok?'✓ اتعمل '+r.files.join(' و ')+' في نفس الفولدر'+(r.learned?' · اتحفظت '+r.learned+' صياغة من تعديلاتك':'')+(r.template?' · واتحفظ كقالب للشركة دي':''):'✗ '+r.error;
   if(r.ok&&r.suggest&&r.suggest.length)learnBox(r.suggest)};
 function learnBox(S){const old=document.getElementById('learn');if(old)old.remove();const d=document.createElement('div');d.id='learn';
   d.style.cssText='position:fixed;inset:auto 16px 16px auto;max-width:440px;max-height:70vh;overflow:auto;background:#fff8e1;border:2px solid #d9a400;border-radius:14px;padding:14px;box-shadow:0 6px 24px #0003;z-index:9;direction:rtl';

@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -122,14 +122,22 @@ def make_final(d):
             finally:
                 if ws is not None:
                     ws.close()
-        sug = []
+        sug, learned, tpl = [], 0, None
         try:
             from engine import learn, dictionary
             sug = learn.suggestions(src, [e.get('wrong') for e in dictionary.load()])
         except Exception:
             err(traceback.format_exc())
+        try:
+            from engine import memory
+            learned = memory.learn_wording(src)
+            if r.get('company'):
+                tpl = memory.save_template(dst, r['company'], r.get('title', ''))
+        except Exception:
+            err(traceback.format_exc())
         open_path(d)
-        return {'ok': True, 'files': files, 'removed': n, 'note': note, 'suggest': sug}
+        return {'ok': True, 'files': files, 'removed': n, 'note': note, 'suggest': sug, 'learned': learned,
+                'template': bool(tpl)}
     except PermissionError:
         return {'ok': False, 'error': 'ملف "النهائي" مفتوح في Word. اقفله وجرّب تاني.'}
     except Exception as ex:
@@ -198,6 +206,7 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 <div class="card"><label for="pdf">١. PDF التقرير المدقق (إنجليزي)</label><input id="pdf" type="file" accept=".pdf"></div>
 <div class="card"><label for="cr">٢. PDF السجل التجاري</label><input id="cr" type="file" accept=".pdf"></div>
 <div class="card"><label for="xl">٣. ملف الإكسيل</label><input id="xl" type="file" accept=".xlsx,.xlsm"></div>
+<div id="libbox" class="card" hidden style="border:2px solid #2f6b4f"><label style="font-weight:400;margin:0"><input type="checkbox" id="uselib" checked> <b>استخدم آخر تقرير اتسلّم لنفس الشركة كقالب</b></label><div class="s" id="libinfo" style="margin:.3em 0 0;font-size:.9rem"></div></div>
 <div class="card"><label for="tpl">٤. قالب تاني <small>— اختياري. لو فاضي هيستخدم القالب المدمج (الوفاق)</small></label><input id="tpl" type="file" accept=".docx,.doc"></div>
 <div class="row"><a class="dl" href="/dictionary" target="_blank" style="text-align:center;color:var(--ac);border-color:var(--ac);font-weight:600;margin:0">القاموس</a><button class="sec" type="button" id="outdir">فتح فولدر النتائج</button></div>
 
@@ -245,7 +254,10 @@ async function finalize(f,box){
   box.textContent='جاري عمل الملف النهائي...';
   const r=await (await fetch('/rv/final',{method:'POST',body:JSON.stringify({f})})).json();
   box.textContent=r.ok?('✓ اتعمل: '+r.files.join(' و ')+' — في نفس الفولدر. اتشال '+r.removed.hl+' تظليل و'+r.removed.cm+' تعليق و'+r.removed.link+' لينك.'+(r.note?' '+r.note:'')):('✗ '+r.error);
-  if(r.ok)learnBox(r.suggest,box);}
+  if(r.ok){learnBox(r.suggest,box);
+    const extra=[];if(r.learned)extra.push('اتحفظت '+r.learned+' صياغة من تعديلاتك، وهتتطبق لوحدها في التقارير الجاية');
+    if(r.template)extra.push('واتحفظ الملف كقالب للشركة دي للسنة الجاية');
+    if(extra.length)box.textContent+=' — '+extra.join('، ')+'.';}}
 function learnBox(S,after){if(!S||!S.length)return;const d=document.createElement('div');d.className='card';d.style.border='2px solid #d9a400';
   d.innerHTML='<b>الكلمات اللي غيّرتها في الورد</b><p class="s" style="margin:.3em 0 .5em">علّم على اللي عايزه يتصلح لوحده في التقارير الجاية:</p>'
    +S.map((x,i)=>'<label style="display:block;font-weight:400;margin:.3em 0"><input type="checkbox" data-i="'+i+'"> '+esc(x.wrong)+' ← <b>'+esc(x.right)+'</b>'+(x.n>1?' <small>('+x.n+' مرات)</small>':'')+'</label>').join('')
@@ -257,7 +269,12 @@ function learnBox(S,after){if(!S||!S.length)return;const d=document.createElemen
 const NEED={pdf:'PDF التقرير',cr:'السجل التجاري',xl:'الإكسيل'};
 function ready(){const miss=Object.keys(NEED).filter(k=>!$(k).files[0]).map(k=>NEED[k]);
   $('need').textContent=miss.length?'ناقص: '+miss.join('، '):'';return !miss.length}
-['pdf','cr','xl','tpl'].forEach(i=>$(i).onchange=()=>{if(!JOB)$('go').disabled=!ready()});ready();
+['pdf','cr','xl','tpl'].forEach(i=>$(i).onchange=()=>{if(!JOB)$('go').disabled=!ready();if(i==='cr')libMatch();if(i==='tpl')libShow()});ready();
+let LIB=null;
+async function libMatch(){LIB=null;libShow();const f=$('cr').files[0];if(!f)return;const fd=new FormData();fd.append('cr',f,f.name);
+  try{const r=await (await fetch('/tpl/match',{method:'POST',body:fd})).json();LIB=r.match||null}catch(e){LIB=null}libShow();}
+function libShow(){const show=!!LIB&&!$('tpl').files[0];$('libbox').hidden=!show;
+  if(LIB)$('libinfo').textContent=(LIB.name_ar||'')+(LIB.report?' — '+LIB.report:'')+' — اتسلّم '+LIB.date+'. أدق وأسرع من قالب الوفاق.';}
 function costHint(){const p=$('prov').value,b=$('batch').checked,ok=(p==='claude'||p==='openai');
   $('costhint').textContent=b&&!ok?'وضع الدفعة مش متاح مع المزوّد ده، هيشتغل عادي.':(b?'النتيجة هتتأخر. لو قفلت البرنامج، شغّل نفس الملفات تاني وهيكمل من نفس الدفعة.':'');
   CFG.batch=b;CFG.effort=$('effort').value;}
@@ -270,6 +287,7 @@ $('go').onclick=async()=>{
   if($('prov').value!=='manual'&&!$('key').value.trim()){$('keymsg').textContent='✗ اكتب مفتاح API الأول';return}
   const fd=new FormData();fd.append('key',$('key').value.trim());fd.append('model',$('model').value);fd.append('provider',$('prov').value);
   fd.append('batch',$('batch').checked?'1':'');fd.append('effort',$('effort').value);
+  if(LIB&&!$('tpl').files[0]&&$('uselib').checked)fd.append('lib',LIB.key);
   for(const k of ['pdf','cr','xl','tpl'])if($(k).files[0])fd.append(k,$(k).files[0],$(k).files[0].name);
   $('go').disabled=true;$('res').hidden=true;$('log').textContent='رفع الملفات...';$('log').className='';$('pb').style.width='0';
   const r=await (await fetch('/run',{method:'POST',body:fd})).json();
@@ -397,7 +415,13 @@ def worker(job, fields, files):
         xl_name = os.path.basename(files['xl'][0])
         xl_copy = os.path.join(out, xl_name)
         shutil.copyfile(paths['xl'], xl_copy)
-        tpl = paths.get('tpl') or os.path.join(CONFIG_DIR, 'template.docx')
+        tpl = paths.get('tpl')
+        if not tpl and fields.get('lib'):
+            from engine import memory
+            tpl = memory.template_by_key(fields['lib'])
+            if tpl:
+                job.say('القالب: آخر تقرير اتسلّم لنفس الشركة.')
+        tpl = tpl or os.path.join(CONFIG_DIR, 'template.docx')
         from engine.manual import NeedPaste
         while True:
             try:
@@ -495,6 +519,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == '/dictionary':
             from dict_page import DICT
             return self._send(200, DICT, 'text/html; charset=utf-8')
+        if u.path == '/mem':
+            from engine import memory
+            return self._send(200, {'items': memory.wording_list()})
         if u.path == '/dict':
             from engine import dictionary
             return self._send(200, {'entries': dictionary.load()})
@@ -602,6 +629,29 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {'ok': False, 'error': 'التحديث فشل والنسخة الحالية زي ما هي: %s' % ex})
             threading.Timer(1.5, lambda: os._exit(0)).start()
             return self._send(200, {'ok': True})
+        if u.path == '/mem/del':
+            from engine import memory
+            q2 = self._json()
+            memory.forget_wording(None if q2.get('all') else q2.get('key', ''))
+            return self._send(200, {'ok': True})
+        if u.path == '/tpl/match':
+            try:
+                fields, files = parse_multipart(self)
+                if 'cr' not in files:
+                    return self._send(200, {'match': None})
+                from engine import memory
+                fd, tmp = tempfile.mkstemp(suffix='.pdf'); os.close(fd)
+                with open(tmp, 'wb') as fh:
+                    fh.write(files['cr'][1])
+                try:
+                    comp = memory.company_of_register(tmp)
+                finally:
+                    os.remove(tmp)
+                p, info = memory.find_template(comp)
+                return self._send(200, {'match': info, 'company': comp})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'match': None, 'error': str(ex)})
         if u.path == '/paste':
             q2 = self._json()
             j = JOBS.get(q2.get('job', ''))
