@@ -32,7 +32,7 @@ details{margin-top:10px;color:var(--mut)}details .ar{color:var(--fg);font-size:1
 #copied{color:var(--ac);font-size:.85rem}
 @media (max-width:900px){main{grid-template-columns:1fr;grid-template-rows:auto 60vh}}
 </style></head><body>
-<header><h1 id="ttl">مراجعة</h1><span class="cnt" id="cnt"></span>
+<header><a href="/" style="text-decoration:none;color:inherit;font-size:1.4em;padding:0 6px" title="رجوع للصفحة الرئيسية">→</a><h1 id="ttl">مراجعة</h1><span class="cnt" id="cnt"></span>
 <select id="flt"><option value="todo">اللي لسه ما اتراجعش</option><option value="all">كل البنود</option><option value="new">الجديد (أخضر)</option><option value="edit">المعدّل (أصفر)</option><option value="note">الملاحظات والفروق</option><option value="deleted">المحذوف</option></select>
 <button id="fin" style="padding:5px 12px;border:0;border-radius:8px;background:var(--ac);color:var(--acf);font-weight:600;cursor:pointer">تسليم نهائي</button>
 <button id="openw" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer">فتح ملف الورد</button>

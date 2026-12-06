@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -307,7 +307,7 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 <a id="another" class="dl" href="/" target="_blank" hidden style="text-align:center">+ ابدأ تقرير تاني في نفس الوقت (بيفتح صفحة جديدة)</a>
 <div class="bar"><i id="pb"></i></div><div id="log"></div>
 <div id="res" hidden>
-<a id="rvbtn" class="dl" target="_blank" style="background:var(--ac);color:var(--acf);text-align:center;font-weight:600">ابدأ المراجعة (العربي جنب الإنجليزي)</a>
+<a id="rvbtn" class="dl" style="background:var(--ac);color:var(--acf);text-align:center;font-weight:600">ابدأ المراجعة (العربي جنب الإنجليزي)</a>
 <button id="finbtn" type="button" class="wide sec">تسليم نهائي (ورد نضيف من غير ألوان ولا ملاحظات)</button><div id="finmsg" class="s"></div>
 <div id="files"></div>
 <p class="s">الملفات اتحفظت في فولدر واحد ومعاها نسخة من الإكسيل بنفس اسمه، عشان لينكات الأرقام تشتغل (Ctrl+Click). راجع الأخضر والأصفر قبل التسليم.</p>
@@ -331,7 +331,7 @@ let RVKEY='';
 function loadRv(){fetch('/rv/list').then(r=>r.json()).then(L=>{
   const key=JSON.stringify(L.map(x=>[x.f,x.done,x.ap&&x.ap.sim]));if(key===RVKEY)return;RVKEY=key;
   $('prevrv').hidden=!L.length;
-  $('rvlist').innerHTML=L.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px"><a class="dl" style="flex:1" target="_blank" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a>'
+  $('rvlist').innerHTML=L.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px"><a class="dl" style="flex:1" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a>'
     +'<button class="sec" type="button" data-rerun="'+esc(x.f)+'" title="يشغّل نفس الملفات تاني من غير ما ترفعها">إعادة تشغيل</button>'
     +'<label class="sec dl" style="cursor:pointer;white-space:nowrap" title="ارفع النسخة النهائية المعتمدة للتقرير ده، والبرنامج يقارنها بشغله ويتعلم الفروق">علّمه من المعتمدة<input type="file" accept=".doc,.docx" data-appr="'+esc(x.f)+'" hidden></label>'
     +'<button class="sec" type="button" data-del="'+esc(x.f)+'" title="امسح المراجعة دي (الفولدر بيروح سلة المحذوفات)" style="color:#b00;min-width:2.2em">✕</button></div>'
