@@ -57,7 +57,11 @@ class WordSession:
 
     def _open(self, path, ro=True):
         # FileName, ConfirmConversions, ReadOnly, AddToRecentFiles
-        return self.app.Documents.Open(os.path.abspath(path), False, ro, False)
+        try:
+            return self.app.Documents.Open(os.path.abspath(path), False, ro, False)
+        except Exception:
+            # Word thinks the file is damaged: let it repair it quietly (OpenAndRepair is the 13th argument)
+            return self.app.Documents.Open(os.path.abspath(path), False, ro, False, '', '', False, '', '', 0, 0, False, True)
 
     def to_docx(self, src, dst):
         d = self._open(src)

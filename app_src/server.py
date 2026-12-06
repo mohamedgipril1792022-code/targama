@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -309,6 +309,7 @@ function showPaste(P){
       +'<label class="dl" style="text-align:center;cursor:pointer;font-weight:400">⬆ رفع ملف الرد (لو Claude رد بملف)<input type="file" data-a="file" accept=".json,.txt,.md,text/*,application/json" hidden></label>'
       +'<textarea rows="4" style="width:100%;box-sizing:border-box;font:inherit" placeholder="الصق رد Claude هنا"></textarea>'
       +'<div class="row"><button type="button" data-a="save">حفظ الرد</button><span class="m"></span></div></div>').join('');
+    $('paste').scrollIntoView({behavior:'smooth',block:'start'});
     $('parts').querySelectorAll('[data-id]').forEach(d=>{const id=d.dataset.id,m=d.querySelector('.m');
       d.querySelector('[data-a=copy]').onclick=async()=>{const t=await (await fetch('/paste/text?job='+JOB+'&id='+id)).text();
         m.textContent=(await copyText(t))?'✓ اتنسخت — الصقها في Claude':'✗ النسخ ما اشتغلش، استخدم «تحميل كملف»';};
@@ -321,7 +322,7 @@ function showPaste(P){
 async function poll(){
   let s;try{s=await (await fetch('/status?job='+JOB)).json()}catch(e){return}
   $('log').textContent=s.log.join('\\n');$('log').scrollTop=1e9;$('pb').style.width=(s.prog*100)+'%';
-  $('go').textContent=s.done?'تحديث ملف جديد':(s.paste?'مستني ردود Claude…':'جاري التحديث… '+Math.round(s.prog*100)+'%');
+  $('go').textContent=s.done?'تحديث ملف جديد':(s.paste?'الرسالة جاهزة ↑ انسخها من فوق':'جاري التحديث… '+Math.round(s.prog*100)+'%');
   showPaste(s.paste);
   if(!s.done)return;
   clearInterval(TIMER);$('stop').hidden=true;$('stop').disabled=false;

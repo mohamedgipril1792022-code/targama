@@ -215,6 +215,7 @@ class Doc:
             self.ids[id(el)] = f'T{k}'
         self.new = {}
         self.tail = {}
+        self._order = [e for e in E.body if e.tag in (W('p'), W('tbl'))]   # original order, for deleted anchors
         self.el_page = {}      # element -> page of the English PDF (for the review screen)
         self.before = {}       # edited paragraph -> its template text
 
@@ -301,8 +302,31 @@ class Doc:
             return None
         return self.tail.get(id(el), el)
 
+    def el_or_prev(self, bid):
+        """the element, or — if it was deleted — the nearest earlier element still in the document"""
+        e = self.el(bid)
+        if e is not None:
+            return e
+        raw = None
+        if isinstance(bid, str) and len(bid) > 1 and bid[0] in 'PT' and bid[1:].isdigit():
+            raw = (self.E.P if bid[0] == 'P' else self.E.T).get(int(bid[1:]))
+        if raw is None:
+            return None
+        try:
+            i = self._order.index(raw)
+        except ValueError:
+            return None
+        for k in range(i - 1, -1, -1):
+            if self._order[k].getparent() is not None:
+                self.E.warn.append('عنصر جديد اتحط بعد أقرب فقرة موجودة (مكانه الأصلي اتحذف) — راجع مكانه.')
+                return self.tail.get(id(self._order[k]), self._order[k])
+        return None
+
     def put_after(self, after, new_el):
         base = self.el(after)
+        if base is None:
+            base = self.el_or_prev(after)
+            self.tail[id(base)] = self.tail.get(id(base), base)
         cur = self.tail.get(id(base), base)
         cur.addnext(new_el)
         self.tail[id(base)] = new_el
@@ -358,7 +382,7 @@ class Doc:
                         elif len(text) < 95 and repage.RX_MAIN.match(text) and not text.endswith(('.', ':')):
                             key = 'heading'
                         like = self.el(d.get(key) or d.get('body'))
-                    if like is None or self.el(o.get('after')) is None:
+                    if like is None or self.el_or_prev(o.get('after')) is None:
                         E.warn.append(f'insert_par بدون مكان: {text[:40]}'); continue
                     p = E.new_par(like, text, hl=True)
                     self.put_after(o['after'], p)
@@ -378,7 +402,7 @@ class Doc:
                     if pg: self.el_page[tbl] = pg
                 elif op == 'insert_table':
                     src = self.el(o.get('like'))
-                    if src is None or src.tag != W('tbl') or self.el(o.get('after')) is None:
+                    if src is None or src.tag != W('tbl') or self.el_or_prev(o.get('after')) is None:
                         E.warn.append('insert_table بدون نموذج/مكان'); continue
                     t = copy.deepcopy(src)
                     ac = o.get('add_cols')
@@ -739,6 +763,7 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
             review = build_review(D)
         except Exception:
             review = []; log('تعذّر تجهيز شاشة المراجعة: ' + traceback.format_exc()[-300:])
+        fix_bookmarks(E.body)
         E.doc.save(out_path)
         pdf_prev = None
         if word is not None:
@@ -779,7 +804,7 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                       open(os.path.join(out_dir, 'مراجعة.json'), 'w', encoding='utf-8'), ensure_ascii=False)
         except Exception:
             log('تعذّر حفظ بيانات المراجعة: ' + traceback.format_exc()[-300:])
-        if bstate.get('path'):
+        if bstate.get('path') and not manual:     # no-key answers are kept, so a re-run costs no new messages
             try:
                 os.remove(bstate['path'])
             except OSError:
@@ -792,6 +817,32 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
     finally:
         if word is not None:
             word.close()
+
+
+def fix_bookmarks(root):
+    """copied paragraphs bring copies of their bookmarks; Word calls a file with duplicate bookmarks 'corrupted'.
+    Keep the first bookmark of each name and give every bookmark its own id."""
+    seen, drop_ids, n = set(), set(), 0
+    for bs in list(root.iter(W('bookmarkStart'))):
+        name = bs.get(W('name'))
+        if name in seen:
+            drop_ids.add(id(bs)); bs.getparent().remove(bs); continue
+        seen.add(name)
+    # pair starts/ends by document order of the old id, then renumber
+    open_ids, new_id = {}, 0
+    for el in list(root.iter(W('bookmarkStart'), W('bookmarkEnd'))):
+        old = el.get(W('id'))
+        if el.tag == W('bookmarkStart'):
+            new_id += 1
+            open_ids.setdefault(old, []).append(str(new_id))
+            el.set(W('id'), str(new_id))
+        else:
+            q = open_ids.get(old)
+            if q:
+                el.set(W('id'), q.pop(0))
+            else:
+                el.getparent().remove(el); n += 1        # an end without its start
+    return n
 
 
 def batch_state(state_dir, files, provider, model, effort):
