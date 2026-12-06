@@ -50,7 +50,8 @@ def close_old_instances(log=print):
 
 def register(port, keep=()):
     os.makedirs(APPDIR, exist_ok=True)
-    lst = [x for x in keep] + [{'pid': os.getpid(), 'port': port, 't': time.time()}]
+    lst = [x for x in keep] + [{'pid': os.getpid(), 'port': port, 't': time.time(),
+                                 'dir': os.path.dirname(os.path.abspath(sys.executable))}]   # the app finds the program folder here
     try:
         json.dump(lst, open(INST, 'w', encoding='utf-8'))
     except OSError:
