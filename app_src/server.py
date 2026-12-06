@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -332,7 +332,7 @@ function loadRv(){fetch('/rv/list').then(r=>r.json()).then(L=>{
   $('prevrv').hidden=!L.length;
   $('rvlist').innerHTML=L.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px"><a class="dl" style="flex:1" target="_blank" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a>'
     +'<button class="sec" type="button" data-rerun="'+esc(x.f)+'" title="يشغّل نفس الملفات تاني من غير ما ترفعها">إعادة تشغيل</button>'
-    +'<label class="sec dl" style="cursor:pointer;white-space:nowrap" title="ارفع النسخة النهائية المعتمدة، أو حطها في فولدر التقرير وهو يتعلم منها لوحده">علّمه من المعتمدة<input type="file" accept=".doc,.docx" data-appr="'+esc(x.f)+'" hidden></label>'
+    +'<label class="sec dl" style="cursor:pointer;white-space:nowrap" title="ارفع النسخة النهائية المعتمدة للتقرير ده، والبرنامج يقارنها بشغله ويتعلم الفروق">علّمه من المعتمدة<input type="file" accept=".doc,.docx" data-appr="'+esc(x.f)+'" hidden></label>'
     +'<button class="sec" type="button" data-del="'+esc(x.f)+'" title="امسح المراجعة دي (الفولدر بيروح سلة المحذوفات)" style="color:#b00;min-width:2.2em">✕</button></div>'
     +'<div class="m" data-am="'+esc(x.f)+'">'+(x.ap?'✓ اتعلّم من المعتمدة ('+esc(x.ap.file||'')+') — التطابق كان '+x.ap.sim+'%'+(x.ap.suggest.length?' · <a href="#" data-sug="'+esc(x.f)+'">'+x.ap.suggest.length+' كلمة مقترحة للقاموس</a>':''):'')+'</div>').join('');
   $('rvlist').querySelectorAll('[data-rerun]').forEach(b=>b.onclick=()=>rerun(b.dataset.rerun));
@@ -342,7 +342,7 @@ function loadRv(){fetch('/rv/list').then(r=>r.json()).then(L=>{
     if(!confirm('امسح المراجعة «'+f+'»؟\nالفولدر بملفاته هيروح سلة المحذوفات (Recycle Bin)، وتقدر ترجّعه من هناك.'))return;
     const r=await (await fetch('/rv/del',{method:'POST',body:JSON.stringify({f})})).json();
     if(r.ok){RVKEY='';loadRv()}else alert(r.error)});});}
-loadRv();setInterval(loadRv,15000);
+loadRv();
 async function approved(inp){const file=inp.files[0];if(!file)return;const f=inp.dataset.appr;inp.value='';
   const m=[...$('rvlist').querySelectorAll('[data-am]')].find(x=>x.dataset.am===f);m.textContent='جاري المقارنة والتعلّم (لو الملف .doc هيتحوّل في Word)...';
   const r=await (await fetch('/rv/learnfinal?f='+encodeURIComponent(f)+'&name='+encodeURIComponent(file.name),{method:'POST',body:await file.arrayBuffer()})).json();
@@ -697,7 +697,6 @@ class Handler(BaseHTTPRequestHandler):
             from review_page import REVIEW
             return self._send(200, REVIEW, 'text/html; charset=utf-8')
         if u.path == '/rv/list':
-            threading.Thread(target=auto_learn, daemon=True).start()
             return self._send(200, rv_list())
         if u.path in ('/rv/data', '/rv/pdf', '/rv/open'):
             d = review_dir(q.get('f', [''])[0])
@@ -783,6 +782,21 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as ex:
                 err(traceback.format_exc())
                 return self._send(200, {'ok': False, 'error': 'ماقدرتش أمسحه، غالباً فيه ملف منه مفتوح في Word. اقفله وجرّب تاني. (%s)' % ex})
+        if u.path == '/rv/tatimma':
+            q = self._json(); d = review_dir(q.get('f'))
+            if not d:
+                return self._send(404, {'ok': False, 'error': 'المراجعة مش موجودة'})
+            try:
+                src = os.path.join(d, os.path.basename(rv_load(d).get('docx', '')))
+                if not os.path.exists(src):
+                    return self._send(200, {'ok': False, 'error': 'ملف الورد مش موجود في الفولدر.'})
+                from engine import tatimma
+                msgs = []
+                n = (tatimma.add if q.get('mode') == 'add' else tatimma.remove)(src, log=msgs.append)
+                return self._send(200, {'ok': True, 'n': n, 'note': ' '.join(msgs[-2:])})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': str(ex)})
         if u.path == '/rv/learnfinal':
             q = parse_qs(u.query); d = review_dir(q.get('f', [''])[0])
             if not d:
@@ -941,7 +955,6 @@ def housekeeping(port):
             housekeep.delete_tmp(out_root(), err)
         housekeep.clean_work(WORK)
         housekeep.register(port, keep)
-        auto_learn()
     except Exception:
         err(traceback.format_exc())
 

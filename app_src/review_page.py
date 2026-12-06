@@ -35,7 +35,9 @@ details{margin-top:10px;color:var(--mut)}details .ar{color:var(--fg);font-size:1
 <header><h1 id="ttl">مراجعة</h1><span class="cnt" id="cnt"></span>
 <select id="flt"><option value="todo">اللي لسه ما اتراجعش</option><option value="all">كل البنود</option><option value="new">الجديد (أخضر)</option><option value="edit">المعدّل (أصفر)</option><option value="note">الملاحظات والفروق</option><option value="deleted">المحذوف</option></select>
 <button id="fin" style="padding:5px 12px;border:0;border-radius:8px;background:var(--ac);color:var(--acf);font-weight:600;cursor:pointer">تسليم نهائي</button>
-<button id="openw" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer">فتح ملف الورد</button></header>
+<button id="openw" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer">فتح ملف الورد</button>
+<button id="tadd" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer" title="يحط عناوين (تتمة) أول كل صفحة بيكمل فيها موضوع، زي ما البرنامج بيعمل">إضافة التتمة</button>
+<button id="tdel" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer" title="يشيل كل عناوين (تتمة) من كل الصفحات">حذف التتمة</button></header>
 <div class="bar"><i id="pb"></i></div>
 <main><section id="side"><div id="card"></div>
 <div id="nav"><button id="prev">→ السابق</button><button id="ok" class="main">✓ تمام والتالي</button><button id="next">التالي ←</button><button id="copy">نسخ النص للبحث في Word</button><button id="adddict">أضف كلمة للقاموس</button></div>
@@ -94,5 +96,14 @@ $('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
   const r=prompt('الصح بدل «'+w.trim()+'»:','');if(!r||!r.trim())return;
   const j=await (await fetch('/dict/add',{method:'POST',body:JSON.stringify({wrong:w,right:r})})).json();
   $('copied').textContent=j.ok?'✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية':'✗ '+j.error;setTimeout(()=>$('copied').textContent='',5000)};
+async function tat(mode){
+  const msg=mode==='add'?'تضيف عناوين (تتمة) أول كل صفحة بيكمل فيها موضوع؟\n(القديمة بتتشال الأول وتتحط من جديد حسب الصفحات دلوقتي)':'تشيل كل عناوين (تتمة) من كل الصفحات نهائياً؟';
+  if(!confirm(msg+'\n\nاحفظ ملف الورد واقفله الأول. نسخة قبل التعديل بتتحفظ في الفولدر المخفي .targama'))return;
+  $('copied').textContent=mode==='add'?'جاري حساب الصفحات وإضافة التتمة (ممكن ياخد دقايق)...':'جاري حذف التتمة...';
+  $('tadd').disabled=$('tdel').disabled=true;
+  let r;try{r=await (await fetch('/rv/tatimma',{method:'POST',body:JSON.stringify({f:F,mode})})).json()}catch(e){r={ok:false,error:'الاتصال اتقطع'}}
+  $('tadd').disabled=$('tdel').disabled=false;
+  $('copied').textContent=r.ok?(mode==='add'?'✓ اتحطت التتمة: '+r.n+' عنوان':'✓ اتشال '+r.n+' عنوان تتمة')+(r.note?' — '+r.note:'')+'. افتح ملف الورد وبص عليه.':'✗ '+r.error}
+$('tadd').onclick=()=>tat('add');$('tdel').onclick=()=>tat('del');
 load();
 </script></body></html>"""
