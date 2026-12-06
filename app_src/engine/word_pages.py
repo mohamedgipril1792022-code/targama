@@ -128,10 +128,14 @@ class WordSession:
         return out
 
     def _tighten(self, rng):
-        ps = rng.Paragraphs
-        for k in range(1, ps.Count + 1):
+        # walk with First/Next: Paragraphs.Item(k) restarts from the top every time, so a long section took minutes
+        par = rng.Paragraphs.First
+        end = rng.End
+        guard = 0
+        while par is not None and guard < 5000:
+            guard += 1
             try:
-                p = ps.Item(k).Format
+                p = par.Format
                 if p.SpaceBefore > 0:
                     p.SpaceBefore = round(p.SpaceBefore * 0.7, 1)
                 if p.SpaceAfter > 0:
@@ -148,6 +152,12 @@ class WordSession:
                         p.LineSpacing = new
             except Exception:
                 pass
+            try:
+                if par.Range.End >= end:
+                    break
+                par = par.Next(1)
+            except Exception:
+                break
 
     def fit_statements(self, doc):
         notes = []
