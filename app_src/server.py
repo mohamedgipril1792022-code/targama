@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -300,6 +300,7 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 
 <div id="prevrv" class="card" hidden><label>مراجعات سابقة</label><div id="rvlist"></div></div>
 <div id="paste" hidden class="card" style="border:2px solid var(--ac,#2f6b4f)"><label>ردود Claude</label>
+<div id="bridgenote" hidden style="background:#e6f1ec;border-radius:8px;padding:.6em .8em;margin:.3em 0 .6em;font-weight:700">✓ تطبيق «برنامج الترجمة» في Claude مفتوح، وبيبعت الرسايل دي لـClaude ويرجّع الردود لوحده. مش محتاج تعمل حاجة، سيبه يكمّل. (لو حابب تلصق بإيدك، المربعات تحت لسه شغالة.)</div>
 <p class="s" style="margin:.2em 0 .6em;font-size:.9rem" id="pastehelp"></p><div id="parts"></div></div>
 <button id="go" class="wide" disabled>ابدأ التحديث</button><div id="need" class="s" style="text-align:center;margin:.3em 0 0"></div>
 <button id="stop" class="wide sec" hidden>إيقاف</button>
@@ -413,8 +414,9 @@ $('stop').onclick=()=>{if(JOB)fetch('/stop?job='+JOB);$('stop').disabled=true};
 let PSIG='';
 async function copyText(t){try{await navigator.clipboard.writeText(t);return true}catch(e){
   const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}a.remove();return ok}}
-function showPaste(P){
+function showPaste(P,BR){
   if(!P){$('paste').hidden=true;PSIG='';return}
+  $('bridgenote').hidden=!BR;
   $('paste').hidden=false;const sig=P.parts.map(x=>x.id).join(',');
   if(sig!==PSIG){PSIG=sig;
     $('pastehelp').textContent=P.round===1?'١) افتح claude.ai (أو التطبيق) وابدأ محادثة جديدة. ٢) انسخ الرسالة والصقها هناك، أو حمّلها كملف وارفعه. ٣) انسخ رد Claude كله والصقه في المربع وادوس «حفظ الرد» — أو لو رد بملف، حمّله وادوس «رفع ملف الرد».'
@@ -438,8 +440,8 @@ function showPaste(P){
 async function poll(){
   let s;try{s=await (await fetch('/status?job='+JOB)).json()}catch(e){return}
   $('log').textContent=s.log.join('\\n');$('log').scrollTop=1e9;$('pb').style.width=(s.prog*100)+'%';
-  $('go').textContent=s.done?'تحديث ملف جديد':(s.paste?'الرسالة جاهزة ↑ انسخها من فوق':'جاري التحديث… '+Math.round(s.prog*100)+'%'+(s.eta?' · فاضل حوالي '+s.eta+' دقيقة':''));
-  showPaste(s.paste);$('another').hidden=!!s.done;
+  $('go').textContent=s.done?'تحديث ملف جديد':(s.paste?(s.bridge?'الـapp بيكلّم Claude لوحده…':'الرسالة جاهزة ↑ انسخها من فوق'):'جاري التحديث… '+Math.round(s.prog*100)+'%'+(s.eta?' · فاضل حوالي '+s.eta+' دقيقة':''));
+  showPaste(s.paste,s.bridge);$('another').hidden=!!s.done;
   if(!s.done)return;
   clearInterval(TIMER);$('stop').hidden=true;$('stop').disabled=false;
   if(s.error){$('log').className='er'}
@@ -484,6 +486,102 @@ def parse_multipart(handler):
 
 
 OUT_LOCK = threading.Lock()
+PASTE_LOCK = threading.Lock()
+BRIDGE = os.path.join(APPDIR, 'bridge')     # the «برنامج الترجمة» app in Claude answers the messages through these files
+
+
+def _state_rw(sp, fn):
+    try:
+        with open(sp, encoding='utf-8') as fh:
+            st = json.load(fh)
+    except (OSError, ValueError, TypeError):
+        st = {}
+    fn(st)
+    if sp:
+        with open(sp, 'w', encoding='utf-8') as fh:
+            json.dump(st, fh, ensure_ascii=False)
+    return st
+
+
+def accept_reply(j, part, text):
+    from engine.manual import check_reply
+    pid = part['id']
+    ok, msg = check_reply(text, pid, part.get('expect'))
+    if ok:
+        with PASTE_LOCK:
+            _state_rw(j.paste.get('state'), lambda st: st.setdefault('answers', {}).__setitem__(pid, text))
+            j.paste['ok'][pid] = msg
+            if all(x['id'] in j.paste['ok'] for x in j.paste['parts']):
+                j.pasted.set()
+    return ok, msg
+
+
+def bridge_alive():
+    try:
+        return time.time() - os.path.getmtime(os.path.join(BRIDGE, 'alive.txt')) < 20
+    except OSError:
+        return False
+
+
+def bridge_post(job):
+    """put the waiting messages where the app picks them up; round 2 carries round 1 as its conversation"""
+    try:
+        os.makedirs(BRIDGE, exist_ok=True)
+        P = job.paste; ctx = None
+        if P['round'] == 1:
+            _state_rw(P.get('state'), lambda st: st.__setitem__('r1_text', P['parts'][0]['text']))
+        else:
+            st = _state_rw(P.get('state'), lambda st: None) if P.get('state') else {}
+            if st.get('r1_text') and (st.get('answers') or {}).get('outline'):
+                ctx = [st['r1_text'], st['answers']['outline']]
+        for x in P['parts']:
+            q = {'job': job.id, 'id': x['id'], 'round': P['round'], 'title': x['title'], 'text': x['text'],
+                 'upload': bool(x.get('upload')), 'ctx': ctx, 'n': len(P['parts']),
+                 'report': os.path.basename(job.out or '')}
+            tmp = os.path.join(BRIDGE, '%s__%s.q.tmp' % (job.id, x['id']))
+            with open(tmp, 'w', encoding='utf-8') as fh:
+                json.dump(q, fh, ensure_ascii=False)
+            os.replace(tmp, tmp[:-4] + '.json')
+    except Exception:
+        err(traceback.format_exc())
+
+
+def bridge_poll(job):
+    """answers the app wrote back -> same check as a paste"""
+    if not os.path.isdir(BRIDGE):
+        return
+    for x in job.paste['parts']:
+        if x['id'] in job.paste['ok']:
+            continue
+        base = os.path.join(BRIDGE, '%s__%s' % (job.id, x['id']))
+        ap = base + '.answer.txt'
+        if not os.path.exists(ap):
+            continue
+        try:
+            text = open(ap, encoding='utf-8').read()
+            os.remove(ap)
+        except OSError:
+            continue
+        ok, msg = accept_reply(job, x, text)
+        if ok:
+            job.say('✓ %s: اتسلم الرد من الـapp.' % x['title'])
+            for ext in ('.q.json', '.err.json'):
+                try:
+                    os.remove(base + ext)
+                except OSError:
+                    pass
+        else:
+            with open(base + '.err.json', 'w', encoding='utf-8') as fh:
+                json.dump({'msg': msg, 't': time.time()}, fh, ensure_ascii=False)
+
+
+def bridge_clear(job):
+    try:
+        for n in os.listdir(BRIDGE):
+            if n.startswith(job.id + '__'):
+                os.remove(os.path.join(BRIDGE, n))
+    except OSError:
+        pass
 STATS = os.path.join(APPDIR, 'stats.json')
 
 
@@ -592,11 +690,15 @@ def worker(job, fields, files):
                 job.pasted.clear()
                 job.paste = {'round': need.round, 'parts': need.parts, 'state': need.state_path, 'ok': {}}
                 job.wait_from = time.time()
+                bridge_post(job)
                 job.say('مستني ردود Claude: انسخ الرسالة اللي ظاهرة، ابعتها لـClaude، والصق رده.' if need.round == 1 else
                         'تمام. فاضل %d رسالة تانية في نفس المحادثة.' % len(need.parts))
                 while not job.pasted.wait(1):
+                    bridge_poll(job)
                     if job.stopped:
+                        bridge_clear(job)
                         raise RuntimeError('اتوقف بطلبك. لو شغّلت نفس الملفات تاني هيكمل من آخر رد لصقته.')
+                bridge_clear(job)
                 job.paste = None
                 if job.wait_from:
                     job.waited += time.time() - job.wait_from; job.wait_from = None
@@ -667,7 +769,7 @@ class Handler(BaseHTTPRequestHandler):
             pa = j.paste and {'round': j.paste['round'], 'ok': j.paste['ok'],
                               'parts': [{k: v for k, v in x.items() if k != 'text'} for x in j.paste['parts']]}
             return self._send(200, {'log': j.log[-300:], 'prog': j.prog, 'done': j.done, 'error': j.error, 'result': j.result, 'paste': pa,
-                                    'eta': j.eta()})
+                                    'eta': j.eta(), 'bridge': bridge_alive()})
         if u.path == '/busy':
             return self._send(200, {'busy': any(not j.done for j in JOBS.values())})
         if u.path in ('/paste/text', '/paste/file'):
@@ -872,22 +974,7 @@ class Handler(BaseHTTPRequestHandler):
             part = next((x for x in j.paste['parts'] if x['id'] == pid), None)
             if not part:
                 return self._send(200, {'ok': False, 'msg': 'رسالة مش معروفة.'})
-            from engine.manual import check_reply
-            ok, msg = check_reply(q2.get('text', ''), pid, part.get('expect'))
-            if ok:
-                sp = j.paste.get('state')
-                try:
-                    with open(sp, encoding='utf-8') as fh:
-                        st = json.load(fh)
-                except (OSError, ValueError, TypeError):
-                    st = {}
-                st.setdefault('answers', {})[pid] = q2.get('text', '')
-                if sp:
-                    with open(sp, 'w', encoding='utf-8') as fh:
-                        json.dump(st, fh, ensure_ascii=False)
-                j.paste['ok'][pid] = msg
-                if all(x['id'] in j.paste['ok'] for x in j.paste['parts']):
-                    j.pasted.set()
+            ok, msg = accept_reply(j, part, q2.get('text', ''))
             return self._send(200, {'ok': ok, 'msg': msg})
         if u.path == '/rerun':
             # same files as an earlier report (the copies kept in its folder): saved Claude replies are reused
