@@ -34,9 +34,13 @@ def parse_json(txt):
 
 def _ctx():
     try:
-        return ssl.create_default_context()          # Windows: uses the system certificate store
+        import netctx                                # Windows store + bundled root certificates
+        return netctx.ctx()
     except Exception:
-        return None
+        try:
+            return ssl.create_default_context()
+        except Exception:
+            return None
 
 
 ERR_AR = {

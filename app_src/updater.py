@@ -17,12 +17,41 @@ KEEP = ('config',)                                          # never replaced (th
 
 def _get(url, timeout=30):
     try:
-        ctx = ssl.create_default_context()
+        import netctx
+        ctx = netctx.ctx()
     except Exception:
         ctx = None
     req = urllib.request.Request(url, headers={'User-Agent': 'Targama-updater', 'Cache-Control': 'no-cache'})
-    with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
-        return r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+            return r.read()
+    except Exception as ex:
+        if os.name != 'nt':
+            raise
+        return _get_windows(url, timeout, ex)
+
+
+def _get_windows(url, timeout, first_error):
+    """download with Windows itself (same as the browser), when Python's check of the certificate fails"""
+    import tempfile
+    fd, tmp = tempfile.mkstemp(suffix='.dl'); os.close(fd)
+    ps = ("$ProgressPreference='SilentlyContinue';[Net.ServicePointManager]::SecurityProtocol='Tls12';"
+          "Invoke-WebRequest -UseBasicParsing -Headers @{'User-Agent'='Targama-updater'} -Uri '%s' -OutFile '%s'" % (url, tmp))
+    try:
+        subprocess.run(['powershell', '-NoProfile', '-NonInteractive', '-Command', ps], check=True,
+                       timeout=max(60, timeout * 2), creationflags=0x08000000, capture_output=True)
+        with open(tmp, 'rb') as f:
+            data = f.read()
+        if not data:
+            raise first_error
+        return data
+    except subprocess.CalledProcessError:
+        raise first_error
+    finally:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
 
 
 def check(local_v):
