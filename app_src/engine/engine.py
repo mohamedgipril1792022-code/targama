@@ -199,7 +199,7 @@ class Doc:
         self.extra_report = None
         if rep_s is not None and rep_e is not None:
             ks = self.pg.kids(); a, b = ks.index(rep_s), ks.index(rep_e)
-            to_c = next((e for e in ks[a:b] if self.pg.txt(e).startswith('إلى السادة') and repage.RX_CONT.search(self.pg.txt(e))), None)
+            to_c = next((e for e in ks[a:b] if self.pg.txt(e).startswith(repage.TO_PREFIX) and repage.RX_CONT.search(self.pg.txt(e))), None)
             self.extra_report = [self.pg.cont_par(rep_s, '')] + ([self.pg.cont_par(to_c, '')] if to_c is not None else [])
             self.pg.clean_region(rep_s, rep_e, 'report')
         if notes_s is not None:
@@ -502,21 +502,19 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
     os.makedirs(out_dir, exist_ok=True)
     # ---- Word (optional but recommended) ----
     word_note = None
-    if word is None and page_fn is None:
-        from . import word_pages
-        if word_pages.available():
-            try:
-                word = word_pages.WordSession(); log('تم تشغيل Word في الخلفية لحساب الصفحات.')
-                if not word.has_font('Sakkal Majalla'):
-                    word_note = 'الخط Sakkal Majalla مش متسطب: أماكن الصفحات والتتمة تقريبية.'
-            except Exception as ex:
-                log(f'تنبيه: تعذّر تشغيل Word ({ex}). هيتم التحديث بدون ضبط الصفحات والتتمة.')
+    from . import word_pages
+    own_word = word is None and page_fn is None and word_pages.available()   # Word opened only for its steps, one report at a time
+    wturn = None
     try:
         if template_path.lower().endswith('.doc'):
-            if word is None:
+            if word is None and not own_word:
                 raise RuntimeError('القالب بصيغة .doc ويحتاج Word لتحويله. احفظه .docx أولاً.')
             try:
-                template_path = word.to_docx(template_path, os.path.join(out_dir, '_template.docx'))
+                if own_word:
+                    with word_pages.session(log, stop) as w_:
+                        template_path = w_.to_docx(template_path, os.path.join(out_dir, '_template.docx'))
+                else:
+                    template_path = word.to_docx(template_path, os.path.join(out_dir, '_template.docx'))
             except Exception as ex:
                 raise RuntimeError('تعذّر تحويل القالب من .doc إلى .docx عن طريق Word. افتحه في Word واحفظه .docx وارفعه تاني. (%s)' % str(ex)[:120])
         if page_fn is None and word is not None:
@@ -782,6 +780,18 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         progress(0.8)
         base = out_base or os.path.splitext(os.path.basename(pdf_path))[0]
         out_path = os.path.join(out_dir, base + '_عربي.docx')
+        if own_word:
+            try:
+                wturn = word_pages.turn(log, stop); wturn.__enter__()
+                word = word_pages.WordSession(); log('تم تشغيل Word في الخلفية لحساب الصفحات.')
+                page_fn = word.page_fn
+                if not word.has_font('Sakkal Majalla'):
+                    word_note = 'الخط Sakkal Majalla مش متسطب: أماكن الصفحات والتتمة تقريبية.'
+                    flags.append(word_note)
+            except Exception as ex:
+                if stop and stop():
+                    raise
+                log(f'تنبيه: تعذّر تشغيل Word ({ex}). هيتم التحديث بدون ضبط الصفحات والتتمة.')
         if page_fn is not None:
             log('ضبط الصفحات والتتمة (قد يأخذ دقائق)...')
             try:
@@ -849,6 +859,11 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
     finally:
         if word is not None:
             word.close()
+        if own_word and wturn is not None:
+            try:
+                wturn.__exit__(None, None, None)
+            except RuntimeError:
+                pass
 
 
 PPR_ORDER = ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr',
@@ -1004,7 +1019,7 @@ def finish_pages(D, page_fn, tmp_path):
         if extra:
             # refresh the company line of the continuation block from the current report
             ks = P.kids(); a, b = ks.index(rep_s), ks.index(rep_e)
-            to = next((e for e in ks[a:b] if P.txt(e).startswith('إلى السادة')), None)
+            to = next((e for e in ks[a:b] if P.txt(e).startswith(repage.TO_PREFIX)), None)
             extra = [P.cont_par(rep_s, '')] + ([P.cont_par(to)] if to is not None else [])
         P.clean_region(rep_s, rep_e, 'report')
         P.run_region(rep_s, rep_e, 'report', extra)

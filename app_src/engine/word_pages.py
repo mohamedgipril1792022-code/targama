@@ -14,6 +14,43 @@ def available():
     return sys.platform == 'win32'
 
 
+# ---- one report at a time uses Word; the others wait their turn (their translation keeps going meanwhile) ----
+import threading, time
+from contextlib import contextmanager
+WORD_LOCK = threading.Lock()
+WAITING = [0]
+
+
+@contextmanager
+def turn(log=print, stop=None):
+    """hold Word for this report; logs when it has to wait for another report"""
+    if not WORD_LOCK.acquire(blocking=False):
+        WAITING[0] += 1
+        log('مستني الورد: فيه تقرير تاني بيستخدمه دلوقتي، هيكمل أول ما يخلص...')
+        try:
+            while not WORD_LOCK.acquire(timeout=2):
+                if stop and stop():
+                    raise RuntimeError('اتوقف بطلبك.')
+        finally:
+            WAITING[0] -= 1
+        log('دور الورد جه، كمّلنا.')
+    try:
+        yield
+    finally:
+        WORD_LOCK.release()
+
+
+@contextmanager
+def session(log=print, stop=None):
+    """a Word session for one step, inside this report's turn"""
+    with turn(log, stop):
+        ws = WordSession()
+        try:
+            yield ws
+        finally:
+            ws.close()
+
+
 def _next_id(body):
     ids = [int(x) for x in (b.get(W('id')) for b in body.iter(W('bookmarkStart'))) if x and x.lstrip('-').isdigit()]
     return (max(ids) if ids else 0) + 1

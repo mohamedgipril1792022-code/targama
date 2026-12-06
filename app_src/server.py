@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -83,7 +83,10 @@ def rv_list():
             if os.path.isfile(os.path.join(d, 'مراجعة.json')):
                 try:
                     r = rv_load(d)
+                    ap = r.get('approved') or {}
                     out.append({'f': n, 'n': len(r.get('items', [])), 'done': sum(1 for v in r.get('done', {}).values() if v),
+                                'ap': {'sim': ap.get('sim'), 'file': ap.get('file'), 'learned': ap.get('learned'),
+                                       'suggest': ap.get('suggest') or []} if ap.get('ok') else None,
                                 't': os.path.getmtime(os.path.join(d, 'مراجعة.json'))})
                 except Exception:
                     pass
@@ -145,7 +148,7 @@ def make_final(d):
         return {'ok': False, 'error': 'تعذّر عمل الملف النهائي: %s' % ex}
 
 
-def learn_final(d, data, fname):
+def learn_final(d, data, fname, mark=None):
     """the user's approved final report (.doc/.docx) for this review: learn words, wording and the company template"""
     try:
         from engine import learn, memory, dictionary
@@ -157,8 +160,11 @@ def learn_final(d, data, fname):
         if not fname.lower().endswith(('.doc', '.docx')):
             return {'ok': False, 'error': 'ارفع ملف ورد (.doc أو .docx).'}
         raw = os.path.join(hid, 'approved' + ext)
-        with open(raw, 'wb') as f:
-            f.write(data)
+        if data is None:                                  # automatic: the file is already in the report folder
+            shutil.copyfile(os.path.join(d, fname), raw)
+        else:
+            with open(raw, 'wb') as f:
+                f.write(data)
         final = learn.to_docx(raw, hid)
         before = learn.similarity(orig, final)
         ents = dictionary.load()
@@ -170,10 +176,61 @@ def learn_final(d, data, fname):
         r = rv_load(d); tpl = None
         if r.get('company'):
             tpl = memory.save_template(final, r['company'], r.get('title', ''))
-        return {'ok': True, 'sim': before, 'suggest': sug, 'learned': learned, 'template': bool(tpl)}
+        res = {'ok': True, 'sim': before, 'suggest': sug, 'learned': learned, 'template': bool(tpl)}
+        with RV_LOCK:
+            r = rv_load(d)
+            r['approved'] = dict(res, file=fname, mark=mark or '', date=time.strftime('%Y-%m-%d'))
+            json.dump(r, open(os.path.join(d, 'مراجعة.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+        return res
     except Exception as ex:
         err(traceback.format_exc())
         return {'ok': False, 'error': 'تعذّر التعلّم من الملف: %s' % ex}
+
+
+OWN = ('_عربي', '_نهائي', '_ملاحظات', '_template', '_معاينة')
+SCAN_LOCK = threading.Lock()
+
+
+def approved_in(d):
+    """the approved final the user dropped into the report folder (a Word file the program didn't make)"""
+    best = None
+    for n in os.listdir(d):
+        low = n.lower()
+        if not low.endswith(('.doc', '.docx')) or n.startswith(('~$', '.')) or '.tmp' in low or '.pg' in low:
+            continue
+        stem = os.path.splitext(n)[0]
+        if stem.endswith(OWN) or stem.startswith('_'):
+            continue
+        t = os.path.getmtime(os.path.join(d, n))
+        if best is None or t > best[1]:
+            best = (n, t)
+    return best
+
+
+def auto_learn():
+    """every report folder: if an approved final was put there (or changed), learn from it once — no button needed"""
+    if not SCAN_LOCK.acquire(blocking=False):
+        return
+    try:
+        for n in os.listdir(out_root()):
+            d = os.path.join(out_root(), n)
+            try:
+                if not os.path.isfile(os.path.join(d, 'مراجعة.json')):
+                    continue
+                a = approved_in(d)
+                if not a:
+                    continue
+                mark = '%s|%d' % (a[0], int(a[1]))
+                if (rv_load(d).get('approved') or {}).get('mark') == mark:
+                    continue
+                r = learn_final(d, None, a[0], mark)
+                err('auto-learn %s: %s' % (n, {k: v for k, v in r.items() if k != 'suggest'}))
+            except Exception:
+                err(traceback.format_exc())
+    except OSError:
+        pass
+    finally:
+        SCAN_LOCK.release()
 
 
 def safe_name(s):
@@ -246,6 +303,7 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 <p class="s" style="margin:.2em 0 .6em;font-size:.9rem" id="pastehelp"></p><div id="parts"></div></div>
 <button id="go" class="wide" disabled>ابدأ التحديث</button><div id="need" class="s" style="text-align:center;margin:.3em 0 0"></div>
 <button id="stop" class="wide sec" hidden>إيقاف</button>
+<a id="another" class="dl" href="/" target="_blank" hidden style="text-align:center">+ ابدأ تقرير تاني في نفس الوقت (بيفتح صفحة جديدة)</a>
 <div class="bar"><i id="pb"></i></div><div id="log"></div>
 <div id="res" hidden>
 <a id="rvbtn" class="dl" target="_blank" style="background:var(--ac);color:var(--acf);text-align:center;font-weight:600">ابدأ المراجعة (العربي جنب الإنجليزي)</a>
@@ -268,16 +326,29 @@ $('updb').onclick=async()=>{$('updb').disabled=true;$('updm').textContent='جا�
   let r;try{r=await (await fetch('/update/apply',{method:'POST',body:'{}'})).json()}catch(e){r={ok:false,error:'الاتصال اتقطع'}}
   if(r.ok){$('updm').textContent='✓ اتحدّث. البرنامج هيقفل ويفتح النسخة الجديدة في صفحة جديدة — اقفل الصفحة دي.'}
   else{$('updm').textContent='✗ '+r.error;$('updb').disabled=false}};
-fetch('/rv/list').then(r=>r.json()).then(L=>{if(!L.length)return;$('prevrv').hidden=false;
-  $('rvlist').innerHTML=L.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px"><a class="dl" style="flex:1" target="_blank" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a><button class="sec" type="button" data-rerun="'+esc(x.f)+'" title="يشغّل نفس الملفات تاني من غير ما ترفعها">إعادة تشغيل</button><label class="sec dl" style="cursor:pointer;white-space:nowrap" title="ارفع النسخة النهائية المعتمدة للتقرير ده، والبرنامج يقارنها بشغله ويتعلم الفروق">علّمه من المعتمدة<input type="file" accept=".doc,.docx" data-appr="'+esc(x.f)+'" hidden></label></div><div class="m" data-am="'+esc(x.f)+'"></div>').join('');
+let RVKEY='';
+function loadRv(){fetch('/rv/list').then(r=>r.json()).then(L=>{
+  const key=JSON.stringify(L.map(x=>[x.f,x.done,x.ap&&x.ap.sim]));if(key===RVKEY)return;RVKEY=key;
+  $('prevrv').hidden=!L.length;
+  $('rvlist').innerHTML=L.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px"><a class="dl" style="flex:1" target="_blank" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a>'
+    +'<button class="sec" type="button" data-rerun="'+esc(x.f)+'" title="يشغّل نفس الملفات تاني من غير ما ترفعها">إعادة تشغيل</button>'
+    +'<label class="sec dl" style="cursor:pointer;white-space:nowrap" title="ارفع النسخة النهائية المعتمدة، أو حطها في فولدر التقرير وهو يتعلم منها لوحده">علّمه من المعتمدة<input type="file" accept=".doc,.docx" data-appr="'+esc(x.f)+'" hidden></label>'
+    +'<button class="sec" type="button" data-del="'+esc(x.f)+'" title="امسح المراجعة دي (الفولدر بيروح سلة المحذوفات)" style="color:#b00;min-width:2.2em">✕</button></div>'
+    +'<div class="m" data-am="'+esc(x.f)+'">'+(x.ap?'✓ اتعلّم من المعتمدة ('+esc(x.ap.file||'')+') — التطابق كان '+x.ap.sim+'%'+(x.ap.suggest.length?' · <a href="#" data-sug="'+esc(x.f)+'">'+x.ap.suggest.length+' كلمة مقترحة للقاموس</a>':''):'')+'</div>').join('');
+  $('rvlist').querySelectorAll('[data-rerun]').forEach(b=>b.onclick=()=>rerun(b.dataset.rerun));
   $('rvlist').querySelectorAll('[data-appr]').forEach(i=>i.onchange=()=>approved(i));
-  $('rvlist').querySelectorAll('[data-rerun]').forEach(b=>b.onclick=()=>rerun(b.dataset.rerun));});
+  $('rvlist').querySelectorAll('[data-sug]').forEach(a=>a.onclick=e=>{e.preventDefault();const x=L.find(y=>y.f===a.dataset.sug);learnBox(x.ap.suggest,a.parentNode);a.remove()});
+  $('rvlist').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const f=b.dataset.del;
+    if(!confirm('امسح المراجعة «'+f+'»؟\nالفولدر بملفاته هيروح سلة المحذوفات (Recycle Bin)، وتقدر ترجّعه من هناك.'))return;
+    const r=await (await fetch('/rv/del',{method:'POST',body:JSON.stringify({f})})).json();
+    if(r.ok){RVKEY='';loadRv()}else alert(r.error)});});}
+loadRv();setInterval(loadRv,15000);
 async function approved(inp){const file=inp.files[0];if(!file)return;const f=inp.dataset.appr;inp.value='';
   const m=[...$('rvlist').querySelectorAll('[data-am]')].find(x=>x.dataset.am===f);m.textContent='جاري المقارنة والتعلّم (لو الملف .doc هيتحوّل في Word)...';
   const r=await (await fetch('/rv/learnfinal?f='+encodeURIComponent(f)+'&name='+encodeURIComponent(file.name),{method:'POST',body:await file.arrayBuffer()})).json();
   if(!r.ok){m.textContent='✗ '+r.error;return}
-  m.textContent='✓ شغل البرنامج كان مطابق للمعتمدة بنسبة '+r.sim+'%'+(r.learned?' · اتحفظت '+r.learned+' صياغة':'')+(r.template?' · واتحفظت كقالب للشركة دي':'')+(r.suggest.length?' · علّم تحت على الكلمات اللي تتضاف للقاموس:':'');
-  learnBox(r.suggest,m)}
+  RVKEY='';loadRv();
+  alert('✓ اتعلّم من المعتمدة. شغل البرنامج كان مطابق لها بنسبة '+r.sim+'%'+(r.learned?'\nاتحفظت '+r.learned+' صياغة.':'')+(r.template?'\nواتحفظت كقالب للشركة دي.':'')+(r.suggest.length?'\nفيه '+r.suggest.length+' كلمة مقترحة للقاموس: دوس على اللينك تحت اسم التقرير.':''))}
 async function rerun(f){
   if(JOB&&!$('go').textContent.startsWith('تحديث ملف جديد')&&$('go').disabled){return}
   $('go').disabled=true;$('res').hidden=true;$('log').textContent='تشغيل نفس ملفات «'+f+'» تاني...';$('log').className='';$('pb').style.width='0';
@@ -367,8 +438,8 @@ function showPaste(P){
 async function poll(){
   let s;try{s=await (await fetch('/status?job='+JOB)).json()}catch(e){return}
   $('log').textContent=s.log.join('\\n');$('log').scrollTop=1e9;$('pb').style.width=(s.prog*100)+'%';
-  $('go').textContent=s.done?'تحديث ملف جديد':(s.paste?'الرسالة جاهزة ↑ انسخها من فوق':'جاري التحديث… '+Math.round(s.prog*100)+'%');
-  showPaste(s.paste);
+  $('go').textContent=s.done?'تحديث ملف جديد':(s.paste?'الرسالة جاهزة ↑ انسخها من فوق':'جاري التحديث… '+Math.round(s.prog*100)+'%'+(s.eta?' · فاضل حوالي '+s.eta+' دقيقة':''));
+  showPaste(s.paste);$('another').hidden=!!s.done;
   if(!s.done)return;
   clearInterval(TIMER);$('stop').hidden=true;$('stop').disabled=false;
   if(s.error){$('log').className='er'}
@@ -413,6 +484,24 @@ def parse_multipart(handler):
 
 
 OUT_LOCK = threading.Lock()
+STATS = os.path.join(APPDIR, 'stats.json')
+
+
+def stats():
+    try:
+        return json.load(open(STATS, encoding='utf-8'))
+    except Exception:
+        return {}
+
+
+def add_stat(sec):
+    """keep the last 10 run times (without paste waits) for the remaining-time estimate"""
+    st = stats(); runs = (st.get('runs') or [])[-9:] + [round(sec)]
+    st = {'runs': runs, 'avg': sum(runs) / len(runs)}
+    try:
+        os.makedirs(APPDIR, exist_ok=True); json.dump(st, open(STATS, 'w', encoding='utf-8'))
+    except OSError:
+        pass
 
 
 class Job:
@@ -424,6 +513,27 @@ class Job:
         self.pdfs = {}
         self.paste = None          # no-key mode: {'round', 'parts', 'state'} while waiting for Claude's replies
         self.pasted = threading.Event()
+        self.t0, self.waited, self.wait_from = time.time(), 0.0, None     # time spent waiting for your paste doesn't count
+
+    def active(self):
+        w = self.waited + ((time.time() - self.wait_from) if self.wait_from else 0)
+        return max(0.0, time.time() - self.t0 - w)
+
+    def eta(self):
+        """minutes left (None when unknown): the program's own past runs + this run's speed so far"""
+        if self.done or self.paste:
+            return None
+        p = min(max(self.prog, 0.0), 0.99)
+        hist = stats().get('avg')
+        guesses = []
+        if p >= 0.08:
+            guesses.append(self.active() / p * (1 - p))
+        if hist:
+            guesses.append(max(0.0, hist - self.active()) if p < 0.08 else hist * (1 - p))
+        if not guesses:
+            return None
+        g = guesses[0] if len(guesses) == 1 else (0.6 * guesses[0] + 0.4 * guesses[1])
+        return max(1, int(round(g / 60.0)))
 
     def say(self, m):
         self.log.append(str(m))
@@ -481,17 +591,26 @@ def worker(job, fields, files):
                 # wait for the user to bring Claude's replies, then run again (answers are kept in the state file)
                 job.pasted.clear()
                 job.paste = {'round': need.round, 'parts': need.parts, 'state': need.state_path, 'ok': {}}
+                job.wait_from = time.time()
                 job.say('مستني ردود Claude: انسخ الرسالة اللي ظاهرة، ابعتها لـClaude، والصق رده.' if need.round == 1 else
                         'تمام. فاضل %d رسالة تانية في نفس المحادثة.' % len(need.parts))
                 while not job.pasted.wait(1):
                     if job.stopped:
                         raise RuntimeError('اتوقف بطلبك. لو شغّلت نفس الملفات تاني هيكمل من آخر رد لصقته.')
                 job.paste = None
+                if job.wait_from:
+                    job.waited += time.time() - job.wait_from; job.wait_from = None
                 job.say('جاري التكملة...')
         fl = [os.path.basename(res['docx']), os.path.basename(res['notes'])] + ([os.path.basename(res['pdf'])] if res.get('pdf') else [])
         job.result = {'folder': os.path.basename(out), 'files': fl, 'conflicts': res['conflicts'], 'flags': res['flags'],
                       'deleted': res['deleted'], 'deleted_rows': res['deleted_rows']}
         u = res.get('usage') or {}
+        add_stat(job.active())
+        try:
+            import housekeep
+            housekeep.delete_tmp(out)
+        except Exception:
+            pass
         job.say('الملفات في: ' + out)
         if fields.get('provider') != 'manual':
             job.say('استخدام النموذج: %s توكن دخل، %s خرج، %s من الكاش.' % (u.get('in', 0), u.get('out', 0), u.get('cache_read', 0))
@@ -547,7 +666,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(404, {'error': 'no job'})
             pa = j.paste and {'round': j.paste['round'], 'ok': j.paste['ok'],
                               'parts': [{k: v for k, v in x.items() if k != 'text'} for x in j.paste['parts']]}
-            return self._send(200, {'log': j.log[-300:], 'prog': j.prog, 'done': j.done, 'error': j.error, 'result': j.result, 'paste': pa})
+            return self._send(200, {'log': j.log[-300:], 'prog': j.prog, 'done': j.done, 'error': j.error, 'result': j.result, 'paste': pa,
+                                    'eta': j.eta()})
+        if u.path == '/busy':
+            return self._send(200, {'busy': any(not j.done for j in JOBS.values())})
         if u.path in ('/paste/text', '/paste/file'):
             j = JOBS.get(q.get('job', [''])[0]); pid = q.get('id', [''])[0]
             part = next((x for x in (j.paste or {}).get('parts', []) if x['id'] == pid), None) if j else None
@@ -575,6 +697,7 @@ class Handler(BaseHTTPRequestHandler):
             from review_page import REVIEW
             return self._send(200, REVIEW, 'text/html; charset=utf-8')
         if u.path == '/rv/list':
+            threading.Thread(target=auto_learn, daemon=True).start()
             return self._send(200, rv_list())
         if u.path in ('/rv/data', '/rv/pdf', '/rv/open'):
             d = review_dir(q.get('f', [''])[0])
@@ -641,6 +764,25 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as ex:
                 err(traceback.format_exc())
                 return self._send(200, {'ok': False, 'error': str(ex)})
+        if u.path == '/quit':
+            if any(not j.done for j in JOBS.values()):
+                return self._send(200, {'ok': False})
+            self._send(200, {'ok': True})
+            threading.Timer(0.5, lambda: os._exit(0)).start()
+            return
+        if u.path == '/rv/del':
+            q = self._json(); d = review_dir(q.get('f'))
+            if not d:
+                return self._send(404, {'ok': False, 'error': 'المراجعة مش موجودة'})
+            if any(not j.done and j.out and os.path.abspath(j.out) == os.path.abspath(d) for j in JOBS.values()):
+                return self._send(200, {'ok': False, 'error': 'التقرير ده لسه شغال.'})
+            try:
+                import housekeep
+                how = housekeep.to_recycle_bin(d)
+                return self._send(200, {'ok': True, 'how': how})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': 'ماقدرتش أمسحه، غالباً فيه ملف منه مفتوح في Word. اقفله وجرّب تاني. (%s)' % ex})
         if u.path == '/rv/learnfinal':
             q = parse_qs(u.query); d = review_dir(q.get('f', [''])[0])
             if not d:
@@ -790,9 +932,24 @@ def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 
 
+def housekeeping(port):
+    try:
+        import housekeep
+        busy, keep = housekeep.close_old_instances(err)
+        if not busy:
+            housekeep.close_background_word(err)
+            housekeep.delete_tmp(out_root(), err)
+        housekeep.clean_work(WORK)
+        housekeep.register(port, keep)
+        auto_learn()
+    except Exception:
+        err(traceback.format_exc())
+
+
 def serve(port=None, open_browser=True):
     port = port or free_port()
     srv = ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    threading.Thread(target=housekeeping, args=(port,), daemon=True).start()
     url = 'http://127.0.0.1:%d/' % port
     if open_browser:
         threading.Thread(target=lambda: (time.sleep(0.8), webbrowser.open(url)), daemon=True).start()

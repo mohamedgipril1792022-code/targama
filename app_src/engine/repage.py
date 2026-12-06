@@ -8,6 +8,7 @@ RX_CONT = re.compile(r'\(\s*تتم[ةه]\s*\)\s*$')
 RX_MAIN = re.compile(r'^\s*(\d{1,2})\s*\.\s*(?=[^\d\s.])')
 RX_SUB = re.compile(r'^\s*(\d{1,2}(?:\.\d{1,2}){1,2})\s*\.?\s*(?=[^\d\s.])')
 REPORT_TITLE = 'تقرير مدقق الحسابات المستقل'
+TO_PREFIX = ('إلى السادة', 'إلى السيد', 'الى السادة', 'الى السيد')
 
 
 class Pager:
@@ -47,7 +48,7 @@ class Pager:
                 if RX_MAIN.match(t):
                     return 'main'
         else:
-            if len(t) < 95 and not t.endswith(('.', ':', '،')) and not t.startswith(('▪', '•', '-', 'إلى السادة')) and t != REPORT_TITLE:
+            if len(t) < 95 and not t.endswith(('.', ':', '،')) and not t.startswith(('▪', '•', '-') + TO_PREFIX) and t != REPORT_TITLE:
                 return 'main'
         return 'par'
 
@@ -250,12 +251,12 @@ class Pager:
         rep_s, rep_e, notes_s, notes_e = self.find_regions()
         if rep_s is not None and rep_e is not None:
             ks = self.kids(); a, b = ks.index(rep_s), ks.index(rep_e)
-            to_cont = next((e for e in ks[a:b] if self.txt(e).startswith('إلى السادة') and RX_CONT.search(self.txt(e))), None)
+            to_cont = next((e for e in ks[a:b] if self.txt(e).startswith(TO_PREFIX) and RX_CONT.search(self.txt(e))), None)
             extra = [self.cont_par(rep_s, '')]
             if to_cont is not None:
                 extra.append(self.cont_par(to_cont, ''))
             else:
-                to = next((e for e in ks[a:b] if self.txt(e).startswith('إلى السادة')), None)
+                to = next((e for e in ks[a:b] if self.txt(e).startswith(TO_PREFIX)), None)
                 if to is not None:
                     extra.append(self.cont_par(to))
             self.clean_region(rep_s, rep_e, 'report')
