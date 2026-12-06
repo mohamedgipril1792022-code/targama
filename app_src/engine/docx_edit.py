@@ -671,7 +671,10 @@ class Editor:
             old = self.text(p)
             if not old.strip():
                 continue
-            new = fn(old)
+            try:
+                new = fn(old, any(x.tag == W('tbl') for x in p.iterancestors()) or p.getroottree().getroot() is not self.body.getroottree().getroot())
+            except TypeError:
+                new = fn(old)
             if new == old:
                 continue
             ow, nw = old.split(' '), new.split(' ')

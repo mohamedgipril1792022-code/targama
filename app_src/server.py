@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -145,6 +145,37 @@ def make_final(d):
         return {'ok': False, 'error': 'تعذّر عمل الملف النهائي: %s' % ex}
 
 
+def learn_final(d, data, fname):
+    """the user's approved final report (.doc/.docx) for this review: learn words, wording and the company template"""
+    try:
+        from engine import learn, memory, dictionary
+        hid = os.path.join(d, learn.ORIG_DIR)
+        orig = os.path.join(hid, 'original.docx')
+        if not os.path.exists(orig):
+            return {'ok': False, 'error': 'النسخة الأصلية اللي البرنامج عملها مش موجودة في فولدر المراجعة دي.'}
+        ext = '.doc' if fname.lower().endswith('.doc') else '.docx'
+        if not fname.lower().endswith(('.doc', '.docx')):
+            return {'ok': False, 'error': 'ارفع ملف ورد (.doc أو .docx).'}
+        raw = os.path.join(hid, 'approved' + ext)
+        with open(raw, 'wb') as f:
+            f.write(data)
+        final = learn.to_docx(raw, hid)
+        before = learn.similarity(orig, final)
+        ents = dictionary.load()
+        known = {e.get('wrong') for e in ents}
+        rev = {(e.get('right'), e.get('wrong')) for e in ents}          # never offer the opposite of a rule he has
+        sug = [x for x in learn.word_swaps(orig, final) if x['wrong'] not in known and (x['wrong'], x['right']) not in rev
+               and not (x['n'] == 1 and len(x['wrong'].split()) == 1 and len(x['right'].split()) == 1)]
+        learned = memory.learn_wording(final, orig=orig)
+        r = rv_load(d); tpl = None
+        if r.get('company'):
+            tpl = memory.save_template(final, r['company'], r.get('title', ''))
+        return {'ok': True, 'sim': before, 'suggest': sug, 'learned': learned, 'template': bool(tpl)}
+    except Exception as ex:
+        err(traceback.format_exc())
+        return {'ok': False, 'error': 'تعذّر التعلّم من الملف: %s' % ex}
+
+
 def safe_name(s):
     s = re.sub(r'[\\/:*?"<>|]+', ' ', s or '').strip().strip('.')
     return s[:80] or 'تقرير'
@@ -238,8 +269,15 @@ $('updb').onclick=async()=>{$('updb').disabled=true;$('updm').textContent='جا�
   if(r.ok){$('updm').textContent='✓ اتحدّث. البرنامج هيقفل ويفتح النسخة الجديدة في صفحة جديدة — اقفل الصفحة دي.'}
   else{$('updm').textContent='✗ '+r.error;$('updb').disabled=false}};
 fetch('/rv/list').then(r=>r.json()).then(L=>{if(!L.length)return;$('prevrv').hidden=false;
-  $('rvlist').innerHTML=L.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px"><a class="dl" style="flex:1" target="_blank" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a><button class="sec" type="button" data-rerun="'+esc(x.f)+'" title="يشغّل نفس الملفات تاني من غير ما ترفعها">إعادة تشغيل</button></div>').join('');
+  $('rvlist').innerHTML=L.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px"><a class="dl" style="flex:1" target="_blank" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a><button class="sec" type="button" data-rerun="'+esc(x.f)+'" title="يشغّل نفس الملفات تاني من غير ما ترفعها">إعادة تشغيل</button><label class="sec dl" style="cursor:pointer;white-space:nowrap" title="ارفع النسخة النهائية المعتمدة للتقرير ده، والبرنامج يقارنها بشغله ويتعلم الفروق">علّمه من المعتمدة<input type="file" accept=".doc,.docx" data-appr="'+esc(x.f)+'" hidden></label></div><div class="m" data-am="'+esc(x.f)+'"></div>').join('');
+  $('rvlist').querySelectorAll('[data-appr]').forEach(i=>i.onchange=()=>approved(i));
   $('rvlist').querySelectorAll('[data-rerun]').forEach(b=>b.onclick=()=>rerun(b.dataset.rerun));});
+async function approved(inp){const file=inp.files[0];if(!file)return;const f=inp.dataset.appr;inp.value='';
+  const m=[...$('rvlist').querySelectorAll('[data-am]')].find(x=>x.dataset.am===f);m.textContent='جاري المقارنة والتعلّم (لو الملف .doc هيتحوّل في Word)...';
+  const r=await (await fetch('/rv/learnfinal?f='+encodeURIComponent(f)+'&name='+encodeURIComponent(file.name),{method:'POST',body:await file.arrayBuffer()})).json();
+  if(!r.ok){m.textContent='✗ '+r.error;return}
+  m.textContent='✓ شغل البرنامج كان مطابق للمعتمدة بنسبة '+r.sim+'%'+(r.learned?' · اتحفظت '+r.learned+' صياغة':'')+(r.template?' · واتحفظت كقالب للشركة دي':'')+(r.suggest.length?' · علّم تحت على الكلمات اللي تتضاف للقاموس:':'');
+  learnBox(r.suggest,m)}
 async function rerun(f){
   if(JOB&&!$('go').textContent.startsWith('تحديث ملف جديد')&&$('go').disabled){return}
   $('go').disabled=true;$('res').hidden=true;$('log').textContent='تشغيل نفس ملفات «'+f+'» تاني...';$('log').className='';$('pb').style.width='0';
@@ -603,6 +641,15 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as ex:
                 err(traceback.format_exc())
                 return self._send(200, {'ok': False, 'error': str(ex)})
+        if u.path == '/rv/learnfinal':
+            q = parse_qs(u.query); d = review_dir(q.get('f', [''])[0])
+            if not d:
+                return self._send(404, {'ok': False, 'error': 'المراجعة مش موجودة'})
+            n = int(self.headers.get('Content-Length') or 0)
+            if n <= 0 or n > 80 * 1024 * 1024:
+                return self._send(200, {'ok': False, 'error': 'الملف فاضي أو كبير جداً'})
+            data = self.rfile.read(n)
+            return self._send(200, learn_final(d, data, q.get('name', [''])[0]))
         if u.path == '/rv/final':
             q = self._json(); d = review_dir(q.get('f'))
             if not d:

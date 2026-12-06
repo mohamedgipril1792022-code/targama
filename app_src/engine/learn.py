@@ -52,6 +52,12 @@ def _wordy(s):
     return bool(re.search(r'[A-Za-z؀-ۿ]', s)) and not re.fullmatch(r'[\d\s,.()\-٠-٩]+', s)
 
 
+def _skel(s):
+    """spelling skeleton: spaces, dots, ى/ي, ة/ه, hamza forms, case — a swap that only changes these is not a word fix"""
+    s = re.sub(r'[\s.()\u0640\u064B-\u0652]', '', s.lower())
+    return s.translate(str.maketrans('ىةأإآؤئ', 'يهاااوي'))
+
+
 def word_swaps(orig, edited, max_words=3):
     """-> [{'wrong','right','n'}] most frequent first"""
     a, b = paragraphs(orig), paragraphs(edited)
@@ -68,7 +74,8 @@ def word_swaps(orig, edited, max_words=3):
                 if t2 != 'replace' or x2 - x1 > max_words or y2 - y1 > max_words:
                     continue
                 w, r = _clean(wa[x1:x2]), _clean(wb[y1:y2])
-                if w and r and w != r and _wordy(w) and _wordy(r):
+                if w and r and w != r and _wordy(w) and _wordy(r) and _skel(w) != _skel(r) \
+                        and not re.search(r'\d|تتم', w + r):
                     found[(w, r)] = found.get((w, r), 0) + 1
     for (w, r) in list(found):                              # بالمخزون/بالبضاعة is covered by المخزون/البضاعة
         for k in range(1, 3):
@@ -87,3 +94,44 @@ def suggestions(docx_path, known_wrong=()):
         return [s for s in word_swaps(o, docx_path) if s['wrong'] not in kw]
     except Exception:
         return []
+
+
+# ---------------- learning from an approved final report ----------------
+_PRES = re.compile('[\uFB50-\uFDFF\uFE70-\uFEFF]+')
+
+
+def to_docx(src, out_dir):
+    """.doc -> .docx through Word (Windows); Arabic presentation forms (copied from PDFs) turned into normal letters"""
+    import unicodedata, zipfile as zf
+    src = os.path.abspath(src)
+    os.makedirs(out_dir, exist_ok=True)
+    mid = os.path.join(out_dir, 'final_in.docx')
+    if src.lower().endswith('.doc'):
+        from . import word_pages
+        if not word_pages.available():
+            raise RuntimeError('ملف .doc محتاج Word عشان يتحوّل. احفظه من Word بصيغة .docx وارفعه تاني.')
+        ws = word_pages.WordSession()
+        try:
+            ws.to_docx(src, mid)
+        finally:
+            ws.close()
+    else:
+        shutil.copyfile(src, mid)
+    out = os.path.join(out_dir, 'final.docx')
+    with zf.ZipFile(mid) as zin, zf.ZipFile(out, 'w', zf.ZIP_DEFLATED) as zo:
+        for i in zin.infolist():
+            b = zin.read(i.filename)
+            if i.filename.startswith('word/') and i.filename.endswith('.xml'):
+                b = _PRES.sub(lambda m: unicodedata.normalize('NFKC', m.group()), b.decode('utf-8')).encode('utf-8')
+            zo.writestr(i, b)
+    os.remove(mid)
+    return out
+
+
+def similarity(a_docx, b_docx):
+    """word-level match between two reports, 0..100"""
+    wa = ' '.join(paragraphs(a_docx)).split(); wb = ' '.join(paragraphs(b_docx)).split()
+    if not wa and not wb:
+        return 100.0
+    m = sum(x.size for x in difflib.SequenceMatcher(None, wa, wb, autojunk=False).get_matching_blocks())
+    return round(200.0 * m / (len(wa) + len(wb)), 1)

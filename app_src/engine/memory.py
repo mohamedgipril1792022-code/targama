@@ -43,9 +43,9 @@ def nums(t):
 
 
 # ---------------- 1) your wording ----------------
-def learn_wording(docx_path):
+def learn_wording(docx_path, orig=None):
     """compare the program's untouched output with the user's edited file; remember changed paragraphs"""
-    o = original_of(docx_path)
+    o = orig or original_of(docx_path)
     if not o:
         return 0
     a, b = paragraphs(o), paragraphs(docx_path)

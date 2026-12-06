@@ -106,6 +106,8 @@ class Pager:
         for r in p.iter(W('r')):
             if r.find(W('t')) is not None:
                 last = r
+        if suffix and RX_CONT.search(' '.join(self.E.text(p).split())):
+            suffix = ''                                  # already a continuation heading: never «(تتمة) (تتمة)»
         if last is not None and suffix:
             # trim trailing spaces then add suffix in an RTL run
             t = last.findall(W('t'))[-1]; t.text = (t.text or '').rstrip()
