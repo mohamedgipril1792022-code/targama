@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -340,7 +340,7 @@ function loadRv(){fetch('/rv/list').then(r=>r.json()).then(L=>{
   $('rvlist').querySelectorAll('[data-appr]').forEach(i=>i.onchange=()=>approved(i));
   $('rvlist').querySelectorAll('[data-sug]').forEach(a=>a.onclick=e=>{e.preventDefault();const x=L.find(y=>y.f===a.dataset.sug);learnBox(x.ap.suggest,a.parentNode);a.remove()});
   $('rvlist').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const f=b.dataset.del;
-    if(!confirm('امسح المراجعة «'+f+'»؟\nالفولدر بملفاته هيروح سلة المحذوفات (Recycle Bin)، وتقدر ترجّعه من هناك.'))return;
+    if(!confirm('امسح المراجعة «'+f+'»؟\\nالفولدر بملفاته هيروح سلة المحذوفات (Recycle Bin)، وتقدر ترجّعه من هناك.'))return;
     const r=await (await fetch('/rv/del',{method:'POST',body:JSON.stringify({f})})).json();
     if(r.ok){RVKEY='';loadRv()}else alert(r.error)});});}
 loadRv();
@@ -349,7 +349,7 @@ async function approved(inp){const file=inp.files[0];if(!file)return;const f=inp
   const r=await (await fetch('/rv/learnfinal?f='+encodeURIComponent(f)+'&name='+encodeURIComponent(file.name),{method:'POST',body:await file.arrayBuffer()})).json();
   if(!r.ok){m.textContent='✗ '+r.error;return}
   RVKEY='';loadRv();
-  alert('✓ اتعلّم من المعتمدة. شغل البرنامج كان مطابق لها بنسبة '+r.sim+'%'+(r.learned?'\nاتحفظت '+r.learned+' صياغة.':'')+(r.template?'\nواتحفظت كقالب للشركة دي.':'')+(r.suggest.length?'\nفيه '+r.suggest.length+' كلمة مقترحة للقاموس: دوس على اللينك تحت اسم التقرير.':''))}
+  alert('✓ اتعلّم من المعتمدة. شغل البرنامج كان مطابق لها بنسبة '+r.sim+'%'+(r.learned?'\\nاتحفظت '+r.learned+' صياغة.':'')+(r.template?'\\nواتحفظت كقالب للشركة دي.':'')+(r.suggest.length?'\\nفيه '+r.suggest.length+' كلمة مقترحة للقاموس: دوس على اللينك تحت اسم التقرير.':''))}
 async function rerun(f){
   if(JOB&&!$('go').textContent.startsWith('تحديث ملف جديد')&&$('go').disabled){return}
   $('go').disabled=true;$('res').hidden=true;$('log').textContent='تشغيل نفس ملفات «'+f+'» تاني...';$('log').className='';$('pb').style.width='0';
