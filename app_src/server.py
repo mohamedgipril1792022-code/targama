@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -238,7 +238,14 @@ $('updb').onclick=async()=>{$('updb').disabled=true;$('updm').textContent='جا�
   if(r.ok){$('updm').textContent='✓ اتحدّث. البرنامج هيقفل ويفتح النسخة الجديدة في صفحة جديدة — اقفل الصفحة دي.'}
   else{$('updm').textContent='✗ '+r.error;$('updb').disabled=false}};
 fetch('/rv/list').then(r=>r.json()).then(L=>{if(!L.length)return;$('prevrv').hidden=false;
-  $('rvlist').innerHTML=L.map(x=>'<a class="dl" target="_blank" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a>').join('')});
+  $('rvlist').innerHTML=L.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px"><a class="dl" style="flex:1" target="_blank" href="/review?f='+encodeURIComponent(x.f)+'">'+esc(x.f)+' — اتراجع '+x.done+' من '+x.n+'</a><button class="sec" type="button" data-rerun="'+esc(x.f)+'" title="يشغّل نفس الملفات تاني من غير ما ترفعها">إعادة تشغيل</button></div>').join('');
+  $('rvlist').querySelectorAll('[data-rerun]').forEach(b=>b.onclick=()=>rerun(b.dataset.rerun));});
+async function rerun(f){
+  if(JOB&&!$('go').textContent.startsWith('تحديث ملف جديد')&&$('go').disabled){return}
+  $('go').disabled=true;$('res').hidden=true;$('log').textContent='تشغيل نفس ملفات «'+f+'» تاني...';$('log').className='';$('pb').style.width='0';
+  const r=await (await fetch('/rerun',{method:'POST',body:JSON.stringify({f})})).json();
+  if(!r.ok){$('log').textContent=r.error;$('log').className='er';$('go').disabled=!ready();return}
+  JOB=r.job;$('stop').hidden=false;$('stop').disabled=false;TIMER=setInterval(poll,1500);$('log').scrollIntoView({behavior:'smooth'});}
 let CFG={keys:{},models:{}};
 function setProv(){const p=$('prov').value,P=PROVS[p],man=p==='manual';
   $('model').hidden=man;$('keybox').hidden=man;$('costcard').hidden=man;$('manhint').hidden=!man;$('mlist').innerHTML=P.models.map(m=>'<option value="'+m+'">').join('');
@@ -679,6 +686,37 @@ class Handler(BaseHTTPRequestHandler):
                 if all(x['id'] in j.paste['ok'] for x in j.paste['parts']):
                     j.pasted.set()
             return self._send(200, {'ok': ok, 'msg': msg})
+        if u.path == '/rerun':
+            # same files as an earlier report (the copies kept in its folder): saved Claude replies are reused
+            try:
+                d = review_dir(self._json().get('f', ''))
+                if not d:
+                    return self._send(200, {'ok': False, 'error': 'الفولدر مش موجود.'})
+                r = rv_load(d)
+                files = {}
+                for k in ('pdf', 'cr'):
+                    p = os.path.join(d, os.path.basename(r.get(k) or ''))
+                    if not r.get(k) or not os.path.isfile(p):
+                        return self._send(200, {'ok': False, 'error': 'نسخة %s مش موجودة في فولدر التقرير.' % ('الـPDF' if k == 'pdf' else 'السجل')})
+                    files[k] = (r[k], open(p, 'rb').read())
+                xls = [f for f in os.listdir(d) if f.lower().endswith(('.xlsx', '.xlsm', '.xls')) and not f.startswith('~$')]
+                if not xls:
+                    return self._send(200, {'ok': False, 'error': 'نسخة الإكسيل مش موجودة في فولدر التقرير.'})
+                files['xl'] = (xls[0], open(os.path.join(d, xls[0]), 'rb').read())
+                c = load_cfg()
+                prov = c.get('provider') or 'manual'
+                fields = {'provider': prov, 'key': (c.get('keys') or {}).get(prov, ''), 'model': (c.get('models') or {}).get(prov, ''),
+                          'batch': '1' if c.get('batch') else '', 'effort': c.get('effort', 'low')}
+                if prov != 'manual' and not fields['key']:
+                    return self._send(200, {'ok': False, 'error': 'اكتب مفتاح API الأول.'})
+                jid = time.strftime('job%Y%m%d-%H%M%S-') + uuid.uuid4().hex[:6]
+                job = Job(jid); JOBS[jid] = job
+                job.say('إعادة تشغيل نفس الملفات (ردود Claude المحفوظة بتتستخدم من غير رسايل جديدة).')
+                threading.Thread(target=worker, args=(job, fields, files), daemon=True).start()
+                return self._send(200, {'ok': True, 'job': jid})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': 'تعذّر إعادة التشغيل: %s' % ex})
         if u.path == '/run':
             try:
                 fields, files = parse_multipart(self)
