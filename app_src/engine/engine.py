@@ -302,6 +302,15 @@ class Doc:
             return None
         return self.tail.get(id(el), el)
 
+    def raw(self, bid):
+        """the template element even if it was deleted (fine as a pattern to copy)"""
+        e = self.el(bid)
+        if e is not None:
+            return e
+        if isinstance(bid, str) and len(bid) > 1 and bid[0] in 'PT' and bid[1:].isdigit():
+            return (self.E.P if bid[0] == 'P' else self.E.T).get(int(bid[1:]))
+        return None
+
     def el_or_prev(self, bid):
         """the element, or — if it was deleted — the nearest earlier element still in the document"""
         e = self.el(bid)
@@ -372,7 +381,7 @@ class Doc:
                     if el is not None:
                         E.delete(el)
                 elif op == 'insert_par':
-                    like = self.el(o.get('like')) if o.get('like') else None
+                    like = self.raw(o.get('like')) if o.get('like') else None
                     text = str(o.get('text', ''))
                     if like is None or like.tag != W('p'):
                         d = self._donors
@@ -401,7 +410,9 @@ class Doc:
                     E.sync_table(tbl, self.table_spec(tbl, o.get('rows') or []))
                     if pg: self.el_page[tbl] = pg
                 elif op == 'insert_table':
-                    src = self.el(o.get('like'))
+                    src = self.raw(o.get('like'))
+                    if src is None or src.tag != W('tbl'):
+                        src = self._like_table(o)
                     if src is None or src.tag != W('tbl') or self.el_or_prev(o.get('after')) is None:
                         E.warn.append('insert_table بدون نموذج/مكان'); continue
                     t = copy.deepcopy(src)
@@ -418,6 +429,27 @@ class Doc:
                         self.new[o['new_id']] = t
             except Exception as ex:
                 E.warn.append(f'تعذّر تطبيق عملية في "{sec_title[:30]}": {o.get("op")} {o.get("id", "")} ({ex})')
+            # an insert that could not land still gives its new_id a place, so the next inserts that chain after it land
+            if o.get('new_id') and o['new_id'] not in self.new and o.get('op', '').startswith('insert'):
+                prev = self.el_or_prev(o.get('after'))
+                if prev is not None:
+                    self.new[o['new_id']] = self.tail.get(id(prev), prev)
+
+    def _like_table(self, o):
+        """a pattern table with as many columns as the rows need"""
+        rows = o.get('rows') or []
+        n = max((len(r.get('cells') or []) for r in rows), default=0)
+        best = None
+        for t in self.E.T.values():
+            try:
+                k = len(self.E.tcs(self.E.rows(t)[0]))
+            except Exception:
+                continue
+            if k == n:
+                return t
+            if best is None or abs(k - n) < abs(len(self.E.tcs(self.E.rows(best)[0])) - n):
+                best = t
+        return best
 
     def tail_prev(self, p):
         prev = p.getprevious()
