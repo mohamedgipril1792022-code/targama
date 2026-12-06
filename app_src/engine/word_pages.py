@@ -196,7 +196,9 @@ class WordSession:
                             hf.Item(k).Range.Fields.Update()
                         except Exception:
                             pass
-            doc.Save()
+            # SaveAs2, not Save: if Word had to repair the file it opened it as a new document,
+            # and Save would then pop a hidden "Save this file" dialog and wait forever
+            doc.SaveAs2(os.path.abspath(path), WD_DOCX)
             if pdf_path:
                 doc.ExportAsFixedFormat(os.path.abspath(pdf_path), WD_PDF)
         finally:

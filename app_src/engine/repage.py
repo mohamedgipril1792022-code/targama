@@ -59,8 +59,8 @@ class Pager:
         return [('t', '') if k.tag == W('tbl') else ('p', self.E.text(k)[:40]) for k in self.kids()]
 
     def pages(self, pdf=None):
-        from .engine import fix_bookmarks
-        fix_bookmarks(self.E.body)
+        from .engine import sanitize
+        sanitize(self.E.doc)
         self.E.doc.save(self.tmp)
         return self.page_fn(self.tmp, self.keys(), pdf)
 

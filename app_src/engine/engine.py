@@ -763,7 +763,7 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
             review = build_review(D)
         except Exception:
             review = []; log('تعذّر تجهيز شاشة المراجعة: ' + traceback.format_exc()[-300:])
-        fix_bookmarks(E.body)
+        sanitize(E.doc)
         E.doc.save(out_path)
         pdf_prev = None
         if word is not None:
@@ -817,6 +817,57 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
     finally:
         if word is not None:
             word.close()
+
+
+PPR_ORDER = ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr',
+             'suppressLineNumbers', 'pBdr', 'shd', 'tabs', 'suppressAutoHyphens', 'kinsoku', 'wordWrap',
+             'overflowPunct', 'topLinePunct', 'autoSpaceDE', 'autoSpaceDN', 'bidi', 'adjustRightInd', 'snapToGrid',
+             'spacing', 'ind', 'contextualSpacing', 'mirrorIndents', 'suppressOverlap', 'jc', 'textDirection',
+             'textAlignment', 'textboxTightWrap', 'outlineLvl', 'divId', 'cnfStyle', 'rPr', 'sectPr', 'pPrChange']
+LVL_ORDER = ['start', 'numFmt', 'lvlRestart', 'pStyle', 'isLgl', 'suff', 'lvlText', 'lvlPicBulletId', 'legacy',
+             'lvlJc', 'pPr', 'rPr']
+
+
+def _reorder(el, order):
+    rank = {n: i for i, n in enumerate(order)}
+    kids = list(el)
+    key = lambda c: rank.get(c.tag.split('}')[-1], len(order)) if isinstance(c.tag, str) else len(order)
+    if [key(c) for c in kids] != sorted(key(c) for c in kids):
+        for c in sorted(kids, key=key):      # stable: same-rank children keep their order
+            el.append(c)
+        return 1
+    return 0
+
+
+def sanitize(doc):
+    """things Word refuses as 'corrupted' even though most readers accept them:
+    paragraph properties out of the schema's order, numbering levels out of order, duplicate bookmarks"""
+    n = 0
+    roots = [doc.element.body]
+    for s in doc.sections:
+        for hf in (s.header, s.first_page_header, s.even_page_header, s.footer, s.first_page_footer, s.even_page_footer):
+            try:
+                if not hf.is_linked_to_previous:
+                    roots.append(hf._element)
+            except Exception:
+                pass
+    try:
+        roots.append(doc.styles.element)
+    except Exception:
+        pass
+    for r in roots:
+        for ppr in r.iter(W('pPr')):
+            n += _reorder(ppr, PPR_ORDER)
+    try:
+        num = doc.part.numbering_part.element
+        for lvl in num.iter(W('lvl')):
+            n += _reorder(lvl, LVL_ORDER)
+            for ppr in lvl.iter(W('pPr')):
+                n += _reorder(ppr, PPR_ORDER)
+    except Exception:
+        pass
+    fix_bookmarks(doc.element.body)
+    return n
 
 
 def fix_bookmarks(root):
