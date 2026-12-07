@@ -333,6 +333,95 @@ def _replace_prefix(p, n, new):
         n -= take
 
 
+def _bold(p):
+    rs = [r for r in p.iter(qn('w:r')) if _txt(r).strip()]
+    if not rs:
+        return False
+    for r in rs[:2]:
+        rpr = r.find(qn('w:rPr'))
+        b = rpr.find(qn('w:b')) if rpr is not None else None
+        if b is None or b.get(qn('w:val')) in ('0', 'false'):
+            return False
+    return True
+
+
+def renumber_main(d):
+    """main notes numbered 1, 2, 3 … in order whatever the English did (1, 2, 4 -> 1, 2, 3). The statements' «إيضاح»
+    column, «إيضاح 4» references in the text and sub-notes («4.1») follow. -> [(old, new)]"""
+    body = d.element.body
+    blocks = [e for e in body.iterchildren() if e.tag in (qn('w:p'), qn('w:tbl'))]
+    start = None
+    for i, e in enumerate(blocks):
+        if e.tag == qn('w:p') and _bold(e) and MAIN.match(_txt(e)) and int(MAIN.match(_txt(e)).group(1)) == 1 and \
+                any(_is_sect(x) for x in blocks[:i]):
+            start = i
+    if start is None:
+        return []
+    mp, last, new = {}, 0, 0
+    heads = []
+    for e in blocks[start:]:
+        if e.tag != qn('w:p'):
+            continue
+        t = _txt(e); tt = ' '.join(t.split())
+        m = MAIN.match(t)
+        if not m or SUB.match(t) or not _bold(e) or len(tt) > 90:
+            continue
+        n = int(m.group(1))
+        if repage.RX_CONT.search(tt):
+            heads.append((e, m, n, True)); continue
+        if not (last < n <= last + 5):
+            continue                                   # a numbered list inside a note, not a heading
+        last = n; new += 1
+        mp[n] = new
+        heads.append((e, m, n, False))
+    changes = [(o, n) for o, n in mp.items() if o != n]
+    if not changes:
+        return []
+    for e, m, n, cont in heads:                        # headings (and their «(تتمة)» repeats)
+        nn = mp.get(n, n)
+        if nn != n:
+            t = _txt(e)
+            k = t.find(m.group(1))
+            _replace_prefix(e, k + len(m.group(1)), t[:k] + str(nn))
+    def remap(x):                                      # «4» / «4.2» -> new main number
+        mm = re.fullmatch(r'(\d{1,3})((?:\.\d{1,2})*)', x)
+        if not mm:
+            return x
+        return str(mp.get(int(mm.group(1)), int(mm.group(1)))) + mm.group(2)
+    for e in blocks[start:]:                           # sub-notes keep following their main note
+        if e.tag == qn('w:p'):
+            sm = SUB.match(_txt(e))
+            if sm and int(sm.group(2)) in mp and mp[int(sm.group(2))] != int(sm.group(2)):
+                t = _txt(e); k = t.find(sm.group(2))
+                _replace_prefix(e, k + len(sm.group(2)), t[:k] + str(mp[int(sm.group(2))]))
+    # the «إيضاح» column of the statements (tables before the notes)
+    for tb in [e for e in blocks[:start] if e.tag == qn('w:tbl')]:
+        rows = tb.findall(qn('w:tr'))
+        col = None
+        for tr in rows[:4]:
+            for i, tc in enumerate(tr.findall(qn('w:tc'))):
+                if re.sub(r'\s', '', _txt(tc)) in ('إيضاح', 'ايضاح', 'إيضاحات', 'ايضاحات'):
+                    col = i
+            if col is not None:
+                break
+        if col is None:
+            continue
+        for tr in rows:
+            tcs = tr.findall(qn('w:tc'))
+            if col < len(tcs):
+                for t in tcs[col].iter(qn('w:t')):
+                    v = (t.text or '').strip()
+                    if re.fullmatch(r'\d{1,3}(?:\.\d{1,2})*', v):
+                        t.text = (t.text or '').replace(v, remap(v))
+    # «إيضاح 4» / «الإيضاح رقم 4.2» in the text
+    rx = re.compile(r'((?:الإيضاح|إيضاح|الايضاح|ايضاح)\s*(?:رقم\s*)?\(?\s*)(\d{1,3}(?:\.\d{1,2})*)(?![\d])')
+    for p in body.iter(qn('w:p')):
+        for t in p.iter(qn('w:t')):
+            if t.text and rx.search(t.text):
+                t.text = rx.sub(lambda m: m.group(1) + remap(m.group(2)), t.text)
+    return changes
+
+
 def renumber_notes(d):
     """sub-notes numbered in order under their note, whatever the English did: 3.1, 3.3 -> 3.1, 3.2 (and 3.2.1, 3.2.3 ->
     3.2.1, 3.2.2); references «إيضاح 3.3» in the text follow. Paragraphs only (not table cells). -> [(old, new)]"""
@@ -398,6 +487,7 @@ def fix(path, orig_path):
     split_header_rows(d)
     push_cont_left(d)
     bold_defined(d)
+    renumber_main(d)
     renumber_notes(d)
     st = d.settings.element
     for x in st.findall(qn('w:updateFields')):
