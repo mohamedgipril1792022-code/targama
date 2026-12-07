@@ -503,6 +503,8 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
     # ---- Word (optional but recommended) ----
     word_note = None
     from . import word_pages
+    template_src = template_path            # the file the user gave: a .doc is converted afresh every run, so the
+                                            # saved replies are keyed by this one (else no-key mode asks message 1 forever)
     own_word = word is None and page_fn is None and word_pages.available()   # Word opened only for its steps, one report at a time
     wturn = None
     try:
@@ -582,7 +584,7 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
             log('مستوى تفكير النموذج: ' + {'low': 'منخفض', 'medium': 'متوسط', 'high': 'عالي'}[effort])
         # batch requests run later than 5 minutes, so the 1-hour cache keeps the PDF cached between the calls
         cr_block['cache_control'] = {'type': 'ephemeral', 'ttl': '1h'} if use_batch and provider == 'claude' else {'type': 'ephemeral'}
-        bstate = batch_state(state_dir, [pdf_path, cr_path, xlsx_path, template_path], provider, '' if manual else model, effort) if use_batch else {}
+        bstate = batch_state(state_dir, [pdf_path, cr_path, xlsx_path, template_src], provider, '' if manual else model, effort) if use_batch else {}
         if manual:
             llm.state = bstate
         system = [{'type': 'text', 'text': RULES + '\nقاموس المصطلحات (إنجليزي ← العربي الصحيح):\n' + json.dumps(terms_en, ensure_ascii=False)
