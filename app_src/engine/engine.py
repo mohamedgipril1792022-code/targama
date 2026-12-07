@@ -814,9 +814,13 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         except Exception:
             review = []; log('تعذّر تجهيز شاشة المراجعة: ' + traceback.format_exc()[-300:])
         try:
-            from .fixhdr import split_header_rows, bold_defined
+            from .fixhdr import split_header_rows, bold_defined, renumber_notes
             split_header_rows(E.doc)          # header: one line per row, like his approved reports
             bold_defined(E.doc)               # («الشركة») always bold
+            rn = renumber_notes(E.doc)        # 3.1, 3.3 -> 3.1, 3.2 whatever the English did
+            if rn:
+                log('ترقيم الإيضاحات الفرعية اتصلح: ' + '، '.join('%s←%s' % (n, o) for o, n in rn[:12]))
+                flags.append('ترقيم الإيضاحات الفرعية اتصلح عن الإنجليزي: ' + '، '.join('%s بقى %s' % (o, n) for o, n in rn[:12]))
         except Exception:
             pass
         sanitize(E.doc)

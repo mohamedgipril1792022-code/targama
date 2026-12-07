@@ -314,6 +314,78 @@ def bold_defined(d):
     return n
 
 
+SUB = re.compile(r'^(\s*)(\d{1,3})\s*\.\s*(\d{1,2})(?:\s*\.\s*(\d{1,2}))?(\s*\.?)(?=\s*[\u0600-\u06FF(])')
+MAIN = re.compile(r'^\s*(\d{1,3})\s*[.\-–]\s*(?!\d)(?=\S)')
+
+
+def _replace_prefix(p, n, new):
+    """replace the first n characters of the paragraph's text with new, keeping the formatting of the first run"""
+    first = True
+    for t in p.iter(qn('w:t')):
+        if n <= 0:
+            break
+        x = t.text or ''
+        take = min(n, len(x))
+        t.text = (new if first else '') + x[take:]
+        if first:
+            t.set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
+        first = False
+        n -= take
+
+
+def renumber_notes(d):
+    """sub-notes numbered in order under their note, whatever the English did: 3.1, 3.3 -> 3.1, 3.2 (and 3.2.1, 3.2.3 ->
+    3.2.1, 3.2.2); references «إيضاح 3.3» in the text follow. Paragraphs only (not table cells). -> [(old, new)]"""
+    body = d.element.body
+    blocks = [e for e in body.iterchildren() if e.tag in (qn('w:p'), qn('w:tbl'))]
+    # notes start at the first «1. ...» main heading after the statements' last section break
+    start = None
+    for i, e in enumerate(blocks):
+        if e.tag == qn('w:p') and MAIN.match(_txt(e)) and int(MAIN.match(_txt(e)).group(1)) == 1 and \
+                any(_is_sect(x) for x in blocks[:i]):
+            start = i
+    if start is None:
+        return []
+    main, sub, subsub, last_sub = None, 0, 0, None
+    changes = []
+    for e in blocks[start:]:
+        if e.tag != qn('w:p'):
+            continue
+        t = _txt(e)
+        if repage.RX_CONT.search(' '.join(t.split())):
+            continue                                   # «3. ... (تتمة)» repeats a heading: no new number
+        m = SUB.match(t)
+        if m:
+            if main is None:
+                continue
+            a, b, c = int(m.group(2)), int(m.group(3)), m.group(4)
+            if c is None:
+                sub += 1; subsub = 0; last_sub = b
+                new = '%d.%d' % (main, sub)
+            else:
+                if int(b) != last_sub:
+                    pass
+                subsub += 1
+                new = '%d.%d.%d' % (main, sub, subsub)
+            old = '%d.%d' % (a, b) + ('.%s' % c if c else '')
+            if old != new:
+                pre = m.group(1) + new + m.group(5)
+                _replace_prefix(e, m.end(), pre)
+                changes.append((old, new))
+            continue
+        mm = MAIN.match(t)
+        if mm:
+            main, sub, subsub = int(mm.group(1)), 0, 0
+    if changes:                                        # cross references in the text
+        mp = dict(changes)
+        rx = re.compile(r'((?:الإيضاح|إيضاح|الايضاح|ايضاح)(?:ين)?\s*(?:رقم\s*)?)(\d{1,3}\.\d{1,2}(?:\.\d{1,2})?)(?!\d)')
+        for p in body.iter(qn('w:p')):
+            for tt in p.iter(qn('w:t')):
+                if tt.text and rx.search(tt.text):
+                    tt.text = rx.sub(lambda m: m.group(1) + mp.get(m.group(2), m.group(2)), tt.text)
+    return changes
+
+
 def fix(path, orig_path):
     """-> (section breaks restored, page fields restored)"""
     from .engine import sanitize
@@ -326,6 +398,7 @@ def fix(path, orig_path):
     split_header_rows(d)
     push_cont_left(d)
     bold_defined(d)
+    renumber_notes(d)
     st = d.settings.element
     for x in st.findall(qn('w:updateFields')):
         st.remove(x)
