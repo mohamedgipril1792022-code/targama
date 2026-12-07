@@ -74,3 +74,13 @@ def _fields(path, log, stop):
             ws.finish(path, None, fit=False)
     except Exception as ex:
         log('أرقام الصفحات ما اتحدثتش (%s). افتح الملف واضغط Ctrl+A ثم F9.' % ex)
+
+
+def pages(path, log=print, stop=None):
+    """page numbers in the contents and in «الإيضاحات ... في الصفحات X إلى Y» under each statement: recalculated by Word"""
+    if not word_pages.available():
+        raise RuntimeError('تحديث أرقام الصفحات محتاج Word.')
+    _check_closed(path)
+    with word_pages.session(log, stop) as ws:
+        ws.finish(path, None, fit=False)
+    return 0
