@@ -805,6 +805,11 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
             review = build_review(D)
         except Exception:
             review = []; log('تعذّر تجهيز شاشة المراجعة: ' + traceback.format_exc()[-300:])
+        try:
+            from .fixhdr import split_header_rows
+            split_header_rows(E.doc)          # header: one line per row, like his approved reports
+        except Exception:
+            pass
         sanitize(E.doc)
         E.doc.save(out_path)
         pdf_prev = None

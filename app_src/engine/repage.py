@@ -114,9 +114,41 @@ class Pager:
             t = last.findall(W('t'))[-1]; t.text = (t.text or '').rstrip()
             rp = self.E.base_rpr(p)
             tmp = p.makeelement(W('p'), {})
+            if ' '.join(self.E.text(p).split()).startswith(TO_PREFIX):
+                # the addressee line: «(تتمة)» at the far left end of the line, like his approved reports
+                tr = copy.deepcopy(last)
+                for ch in list(tr):
+                    if ch.tag != W('rPr'):
+                        tr.remove(ch)
+                tr.append(tr.makeelement(W('tab'), {}))
+                last.addnext(tr); last = tr
+                ppr = p.find(W('pPr'))
+                if ppr is None:
+                    ppr = p.makeelement(W('pPr'), {}); p.insert(0, ppr)
+                for old in ppr.findall(W('tabs')):
+                    ppr.remove(old)
+                tabs = ppr.makeelement(W('tabs'), {})
+                tabs.append(tabs.makeelement(W('tab'), {W('val'): 'end', W('pos'): str(self.text_width(src))}))
+                ppr.append(tabs)                       # sanitize() puts it in schema order
             for x in self.E._write(tmp, [(suffix, False)], rp):
                 last.addnext(x._r); last = x._r
         return p
+
+    def text_width(self, el):
+        """twips between the margins of the section that holds el"""
+        sp = None
+        for e in [el] + list(el.itersiblings()):
+            sp = e.find(W('pPr') + '/' + W('sectPr')) if e.tag == W('p') else None
+            if sp is not None:
+                break
+        if sp is None:
+            sp = self.E.body.find(W('sectPr'))
+        try:
+            pg, mar = sp.find(W('pgSz')), sp.find(W('pgMar'))
+            w = int(pg.get(W('w'))) - int(mar.get(W('left'))) - int(mar.get(W('right')))
+            return max(3000, w - 20)
+        except Exception:
+            return 9000
 
     def blank_like(self, src):
         p = copy.deepcopy(src)

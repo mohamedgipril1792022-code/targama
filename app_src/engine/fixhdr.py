@@ -166,6 +166,106 @@ def restore_page_fields(d):
     return n
 
 
+def split_header_rows(d):
+    """header tables: a cell with two or more lines («البيانات المالية» + «عن السنة المنتهية ...») becomes one row
+    per line, like his approved reports (each line in its own row, with the row's border under it)"""
+    n = 0
+    seen = set()
+    for s in d.sections:
+        for h in (s.header, s.first_page_header, s.even_page_header):
+            try:
+                if h.is_linked_to_previous:
+                    continue
+                el = h._element
+            except Exception:
+                continue
+            if id(el) in seen:
+                continue
+            seen.add(id(el))
+            for tr in list(el.iter(qn('w:tr'))):
+                tcs = tr.findall(qn('w:tc'))
+                lines = [[p for p in tc.findall(qn('w:p')) if _txt(p).strip()] for tc in tcs]
+                k = max((len(x) for x in lines), default=0)
+                if k < 2:
+                    continue
+                for i in range(k):
+                    nr = copy.deepcopy(tr)
+                    for tc, ln in zip(nr.findall(qn('w:tc')), lines):
+                        ps = tc.findall(qn('w:p'))
+                        keep = None
+                        if i < len(ln):
+                            keep = ps[[p for p in tr.findall(qn('w:tc'))[nr.findall(qn('w:tc')).index(tc)].findall(qn('w:p'))].index(ln[i])]
+                        for p in ps:
+                            if p is not keep:
+                                tc.remove(p)
+                        if keep is None:                     # an empty cell still needs one paragraph
+                            e = copy.deepcopy(ps[-1])
+                            for r in list(e):
+                                if r.tag != qn('w:pPr'):
+                                    e.remove(r)
+                            tc.append(e)
+                    tr.addprevious(nr)
+                tr.getparent().remove(tr)
+                n += 1
+    return n
+
+
+def push_cont_left(d):
+    """«إلى السادة … (تتمة)» lines of the auditor's report: «(تتمة)» goes to the far left end of the line"""
+    n = 0
+    for p in d.element.body.iter(qn('w:p')):
+        t = ' '.join(_txt(p).split())
+        if not (t.startswith(repage.TO_PREFIX) and repage.RX_CONT.search(t)) or list(p.iter(qn('w:tab'))):
+            continue
+        runs = [r for r in p.iter(qn('w:r')) if r.find(qn('w:t')) is not None]
+        # the run where «(تتمة)» starts
+        acc, start = '', None
+        for r in reversed(runs):
+            acc = _txt(r) + acc
+            if re.search(r'\(\s*تتمة\s*\)\s*$', acc) or re.search(r'\(\s*$', acc.split('تتمة')[0] if 'تتمة' in acc else ''):
+                start = r
+            if acc.lstrip().startswith('(') and 'تتمة' in acc:
+                start = r; break
+        if start is None:
+            continue
+        tt = start.find(qn('w:t'))
+        txt = tt.text or ''
+        k = txt.find('(')
+        if k > 0:                                         # split: «… ذ.م.م (» -> «… ذ.م.م» + «(»
+            before = copy.deepcopy(start); before.find(qn('w:t')).text = txt[:k].rstrip()
+            start.addprevious(before); tt.text = txt[k:]
+        prev = start.getprevious()
+        while prev is not None and prev.tag == qn('w:r') and not _txt(prev).strip():
+            nxt = prev.getprevious(); prev.getparent().remove(prev); prev = nxt
+        tr = copy.deepcopy(start)
+        for ch in list(tr):
+            if ch.tag != qn('w:rPr'):
+                tr.remove(ch)
+        tr.append(tr.makeelement(qn('w:tab'), {}))
+        start.addprevious(tr)
+        ppr = p.find(qn('w:pPr'))
+        if ppr is None:
+            ppr = p.makeelement(qn('w:pPr'), {}); p.insert(0, ppr)
+        for old in ppr.findall(qn('w:tabs')):
+            ppr.remove(old)
+        sp = None
+        for e in [p] + list(p.itersiblings()):
+            sp = e.find(qn('w:pPr') + '/' + qn('w:sectPr')) if e.tag == qn('w:p') else None
+            if sp is not None:
+                break
+        if sp is None:
+            sp = d.element.body.find(qn('w:sectPr'))
+        try:
+            w = int(sp.find(qn('w:pgSz')).get(qn('w:w'))) - int(sp.find(qn('w:pgMar')).get(qn('w:left'))) - int(sp.find(qn('w:pgMar')).get(qn('w:right'))) - 20
+        except Exception:
+            w = 9000
+        tabs = ppr.makeelement(qn('w:tabs'), {})
+        tabs.append(tabs.makeelement(qn('w:tab'), {qn('w:val'): 'end', qn('w:pos'): str(w)}))
+        ppr.append(tabs)
+        n += 1
+    return n
+
+
 def fix(path, orig_path):
     """-> (section breaks restored, page fields restored)"""
     from .engine import sanitize
@@ -175,6 +275,8 @@ def fix(path, orig_path):
     orig = docx.Document(orig_path)
     nb = restore_breaks(d, orig)
     nf = restore_page_fields(d)
+    split_header_rows(d)
+    push_cont_left(d)
     st = d.settings.element
     for x in st.findall(qn('w:updateFields')):
         st.remove(x)
