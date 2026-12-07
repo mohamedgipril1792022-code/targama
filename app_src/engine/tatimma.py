@@ -76,11 +76,59 @@ def _fields(path, log, stop):
         log('أرقام الصفحات ما اتحدثتش (%s). افتح الملف واضغط Ctrl+A ثم F9.' % ex)
 
 
+def note_range(path):
+    """«الإيضاحات المبينة 1 إلى N»: N = the last main note number in the notes; returns N or None"""
+    import re
+    from .docx_edit import W
+    from .engine import sanitize
+    E = Editor(path)
+    P = repage.Pager(E, None, path + '.pg.docx', print)
+    _, _, notes_s, notes_e = P.find_regions()
+    if notes_s is None:
+        return None
+    ks = P.kids(); a = ks.index(notes_s); b = ks.index(notes_e) if notes_e in ks else len(ks)
+    last = 0
+    for e in ks[a:b + 1]:
+        if e.tag != W('p'):
+            continue
+        m = re.match(r'^\s*(\d{1,3})\s*[.\-–]\s*(?!\d)\S', P.txt(e))
+        if m:
+            last = max(last, int(m.group(1)))
+    if not last:
+        return None
+    changed = False
+    for p in E.body.iter(W('p')):
+        t = E.text(p).replace('ـ', '')
+        if not ('الصفحات' in t and re.search('الإيض|الايض', t)):
+            continue
+        nums = []
+        for r in p.iter(W('r')):
+            x = E.text(r)
+            if 'الصفحات' in x:
+                break
+            if re.fullmatch(r'\d+', x.strip() or '-'):
+                nums.append(r)
+        if len(nums) >= 2:
+            tt = nums[1].find(W('t'))
+            if tt is not None and tt.text.strip() != str(last):
+                tt.text = tt.text.replace(tt.text.strip(), str(last)); changed = True
+    if changed:
+        sanitize(E.doc); E.doc.save(path)
+    return last
+
+
 def pages(path, log=print, stop=None):
-    """page numbers in the contents and in «الإيضاحات ... في الصفحات X إلى Y» under each statement: recalculated by Word"""
+    """page numbers in the contents and in «الإيضاحات ... في الصفحات X إلى Y» under each statement: recalculated by Word;
+    the note range «1 إلى N» follows the last note"""
     if not word_pages.available():
         raise RuntimeError('تحديث أرقام الصفحات محتاج Word.')
     _check_closed(path)
+    try:
+        n = note_range(path)
+        if n:
+            log('الإيضاحات من 1 إلى %d.' % n)
+    except Exception as ex:
+        log('أرقام الإيضاحات ما اتحدثتش (%s).' % ex)
     with word_pages.session(log, stop) as ws:
         ws.finish(path, None, fit=False)
     return 0
