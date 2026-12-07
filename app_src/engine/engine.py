@@ -748,6 +748,12 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         except Exception as ex:
             log('تنبيه: الصياغات المحفوظة ما اتطبقتش (%s).' % ex)
         n1 = E.apply_dictionary(matcher.apply)
+        try:                                   # «شركة» always before the company's name (his rule)
+            cw = company_word((rg or {}).get('name_ar') or '')
+            if cw:
+                n1 += E.apply_dictionary(cw)
+        except Exception as ex:
+            log('تنبيه: كلمة «شركة» قبل اسم الشركة ما اتحطتش (%s).' % ex)
         n2 = E.fix_parens()
         E.normalize_font('Sakkal Majalla', 24)
         log(f'القاموس: {n1} كلمة اتصلحت، الأقواس: {n2}')
@@ -869,6 +875,33 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                 wturn.__exit__(None, None, None)
             except RuntimeError:
                 pass
+
+
+LEGAL = r'(?:ذ\.?\s*م\.?\s*م\.?|ش\.?\s*م\.?\s*[قخع]\.?|ش\.?\s*ش\.?\s*و\.?|ذات\s+مسؤولية\s+محدودة)'
+
+
+def company_word(name_ar):
+    """-> fn(text) that writes «شركة» before every mention of the company that lacks it
+    («مطعم بيت الوالده» -> «شركة مطعم بيت الوالده», «لمطعم …» -> «لشركة مطعم …»); None if not needed"""
+    name = ' '.join((name_ar or '').split())
+    core = re.sub(LEGAL + r'\s*$', '', name).strip(' .،,-')
+    if len(core) < 3 or core.startswith(('شركة', 'الشركة')):
+        return None
+    words = core.split()
+    rx = re.compile(r'(?<![\u0600-\u06FF])([وفلب]{0,2})(' + r'\s+'.join(re.escape(w) for w in words) + r')(?![\u0600-\u06FF])')
+
+    def fn(text, in_table=None):
+        out, last = [], 0
+        for m in rx.finditer(text):
+            before = text[max(0, m.start() - 12):m.start()]
+            if re.search(r'شركة\s*$', before):
+                continue
+            out.append(text[last:m.start()] + m.group(1) + 'شركة ' + m.group(2))
+            last = m.end()
+        if not out:
+            return text
+        return ''.join(out) + text[last:]
+    return fn
 
 
 PPR_ORDER = ['pStyle', 'keepNext', 'keepLines', 'pageBreakBefore', 'framePr', 'widowControl', 'numPr',
