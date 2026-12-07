@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -110,21 +110,34 @@ def make_final(d):
         n = final.make_final(src, dst)
         files = [os.path.basename(dst)]
         note = ''
+        fixed = (0, 0)
+        try:                                # a section break or the end-of-notes bookmark lost while editing
+            from engine import fixhdr
+            fixed = fixhdr.fix(dst, os.path.join(d, '.targama', 'original.docx'))
+        except Exception:
+            err(traceback.format_exc())
         from engine import word_pages
         if word_pages.available():
-            ws = None
             try:
-                ws = word_pages.WordSession()
-                pdf = os.path.join(d, base + '_نهائي.pdf')
-                ws.finish(dst, pdf, fit=False)
-                if os.path.exists(pdf):
-                    files.append(os.path.basename(pdf))
+                with word_pages.session(err) as ws:
+                    pdf = os.path.join(d, base + '_نهائي.pdf')
+                    ws.finish(dst, pdf, fit=False)
+                    if os.path.exists(pdf):
+                        files.append(os.path.basename(pdf))
             except Exception as ex:
                 note = 'أرقام الصفحات ما اتحدثتش تلقائياً (%s)، Word هيحدثها لما تفتح الملف.' % ex
                 err(traceback.format_exc())
-            finally:
-                if ws is not None:
-                    ws.close()
+        try:
+            import docx as _dx
+            bad = sum(p.text.count('Error!') for p in _dx.Document(dst).paragraphs)
+            for t in _dx.Document(dst).tables:
+                bad += sum(c.text.count('Error!') for row in t.rows for c in row.cells)
+            if bad:
+                note = (note + ' ' if note else '') + '⚠ فيه %d رقم صفحة طالع «Error!» في الملف النهائي: ابعته وأنا أشوفه.' % bad
+        except Exception:
+            pass
+        if fixed[0] or fixed[1]:
+            note = (note + ' ' if note else '') + 'اتصلّح لوحده: %d فاصل سكشن اتمسح (فرجعت الهيدرز) و%d رقم صفحة اتكتب بالإيد.' % fixed
         sug, learned, tpl = [], 0, None
         try:
             from engine import learn, dictionary

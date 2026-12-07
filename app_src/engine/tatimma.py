@@ -47,6 +47,7 @@ def add(path, log=print, stop=None):
     if not word_pages.available():
         raise RuntimeError('إضافة التتمة محتاجة Word عشان يعرف كل صفحة بتبدأ منين.')
     _check_closed(path); _backup(path)
+    _repair(path, log)
     from .engine import sanitize
     with word_pages.session(log, stop) as ws:
         E = Editor(path)
@@ -64,6 +65,19 @@ def add(path, log=print, stop=None):
         except OSError:
             pass
     return n
+
+
+def _repair(path, log):
+    """before Word recounts pages: lost section breaks / end-of-notes bookmark back (else «Error! Bookmark not defined»)"""
+    try:
+        from . import fixhdr
+        o = os.path.join(os.path.dirname(path), '.targama', 'original.docx')
+        if os.path.exists(o):
+            nb, nf = fixhdr.fix(path, o)
+            if nb or nf:
+                log('اتصلّح %d فاصل سكشن و%d رقم صفحة.' % (nb, nf))
+    except Exception as ex:
+        log('تصليح الهيدرز ما اشتغلش (%s).' % ex)
 
 
 def _fields(path, log, stop):
@@ -123,6 +137,7 @@ def pages(path, log=print, stop=None):
     if not word_pages.available():
         raise RuntimeError('تحديث أرقام الصفحات محتاج Word.')
     _check_closed(path)
+    _repair(path, log)
     try:
         n = note_range(path)
         if n:
