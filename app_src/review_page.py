@@ -38,7 +38,8 @@ details{margin-top:10px;color:var(--mut)}details .ar{color:var(--fg);font-size:1
 <button id="openw" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer">فتح ملف الورد</button>
 <button id="tadd" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer" title="يحط عناوين (تتمة) أول كل صفحة بيكمل فيها موضوع، زي ما البرنامج بيعمل">إضافة التتمة</button>
 <button id="tdel" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer" title="يشيل كل عناوين (تتمة) من كل الصفحات">حذف التتمة</button>
-<button id="tpg" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer" title="يحدّث أرقام الصفحات في الفهرس وفي سطر «الإيضاحات ... في الصفحات» تحت كل قائمة، بعد تعديلاتك">تحديث أرقام الصفحات</button></header>
+<button id="tpg" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer" title="يحدّث أرقام الصفحات في الفهرس وفي سطر «الإيضاحات ... في الصفحات» تحت كل قائمة، بعد تعديلاتك">تحديث أرقام الصفحات</button>
+<button id="thdr" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer" title="لو قائمتين أو أكتر بقوا بنفس الهيدر (فاصل سكشن اتمسح وانت بتعدّل): بيرجّع لكل قائمة هيدرها، ويرجّع حقول أرقام الصفحات اللي اتكتبت بإيدك">صلّح الهيدرز</button></header>
 <div class="bar"><i id="pb"></i></div>
 <main><section id="side"><div id="card"></div>
 <div id="nav"><button id="prev">→ السابق</button><button id="ok" class="main">✓ تمام والتالي</button><button id="next">التالي ←</button><button id="copy">نسخ النص للبحث في Word</button><button id="adddict">أضف كلمة للقاموس</button></div>
@@ -98,13 +99,13 @@ $('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
   const j=await (await fetch('/dict/add',{method:'POST',body:JSON.stringify({wrong:w,right:r})})).json();
   $('copied').textContent=j.ok?'✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية':'✗ '+j.error;setTimeout(()=>$('copied').textContent='',5000)};
 async function tat(mode){
-  const msg=mode==='pages'?'تحدّث أرقام الصفحات في الفهرس وتحت القوائم المالية حسب الصفحات دلوقتي؟':mode==='add'?'تضيف عناوين (تتمة) أول كل صفحة بيكمل فيها موضوع؟\n(القديمة بتتشال الأول وتتحط من جديد حسب الصفحات دلوقتي)':'تشيل كل عناوين (تتمة) من كل الصفحات نهائياً؟';
+  const msg=mode==='hdr'?'ترجّع لكل قائمة هيدرها المنفصل، وترجّع حقول أرقام الصفحات اللي اتكتبت بإيدك؟ (تعديلاتك في النص مش هتتلمس)':mode==='pages'?'تحدّث أرقام الصفحات في الفهرس وتحت القوائم المالية حسب الصفحات دلوقتي؟':mode==='add'?'تضيف عناوين (تتمة) أول كل صفحة بيكمل فيها موضوع؟\n(القديمة بتتشال الأول وتتحط من جديد حسب الصفحات دلوقتي)':'تشيل كل عناوين (تتمة) من كل الصفحات نهائياً؟';
   if(!confirm(msg+'\n\nاحفظ ملف الورد واقفله الأول. نسخة قبل التعديل بتتحفظ في الفولدر المخفي .targama'))return;
-  $('copied').textContent=mode==='pages'?'جاري تحديث أرقام الصفحات في Word...':mode==='add'?'جاري حساب الصفحات وإضافة التتمة (ممكن ياخد دقايق)...':'جاري حذف التتمة...';
-  $('tadd').disabled=$('tdel').disabled=$('tpg').disabled=true;
+  $('copied').textContent=mode==='hdr'?'جاري تصليح الهيدرز...':mode==='pages'?'جاري تحديث أرقام الصفحات في Word...':mode==='add'?'جاري حساب الصفحات وإضافة التتمة (ممكن ياخد دقايق)...':'جاري حذف التتمة...';
+  $('tadd').disabled=$('tdel').disabled=$('tpg').disabled=$('thdr').disabled=true;
   let r;try{r=await (await fetch('/rv/tatimma',{method:'POST',body:JSON.stringify({f:F,mode})})).json()}catch(e){r={ok:false,error:'الاتصال اتقطع'}}
-  $('tadd').disabled=$('tdel').disabled=$('tpg').disabled=false;
-  $('copied').textContent=r.ok?(mode==='pages'?'✓ اتحدّثت أرقام الصفحات':mode==='add'?'✓ اتحطت التتمة: '+r.n+' عنوان':'✓ اتشال '+r.n+' عنوان تتمة')+(r.note?' — '+r.note:'')+'. افتح ملف الورد وبص عليه.':'✗ '+r.error}
-$('tadd').onclick=()=>tat('add');$('tdel').onclick=()=>tat('del');$('tpg').onclick=()=>tat('pages');
+  $('tadd').disabled=$('tdel').disabled=$('tpg').disabled=$('thdr').disabled=false;
+  $('copied').textContent=r.ok?(mode==='hdr'?((r.n||r.nf)?'✓ اترجّع '+r.n+' فاصل سكشن و'+r.nf+' رقم صفحة':'✓ الهيدرز سليمة، مفيش حاجة اتغيرت'):mode==='pages'?'✓ اتحدّثت أرقام الصفحات':mode==='add'?'✓ اتحطت التتمة: '+r.n+' عنوان':'✓ اتشال '+r.n+' عنوان تتمة')+(r.note?' — '+r.note:'')+'. افتح ملف الورد وبص عليه.':'✗ '+r.error}
+$('tadd').onclick=()=>tat('add');$('tdel').onclick=()=>tat('del');$('tpg').onclick=()=>tat('pages');$('thdr').onclick=()=>tat('hdr');
 load();
 </script></body></html>"""

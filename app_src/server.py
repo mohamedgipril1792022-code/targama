@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -894,6 +894,16 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, {'ok': False, 'error': 'ملف الورد مش موجود في الفولدر.'})
                 from engine import tatimma
                 msgs = []
+                if q.get('mode') == 'hdr':
+                    from engine import fixhdr
+                    tatimma._check_closed(src); tatimma._backup(src)
+                    nb, nf = fixhdr.fix(src, os.path.join(d, '.targama', 'original.docx'))
+                    if nb or nf:
+                        try:
+                            tatimma._fields(src, msgs.append, None)
+                        except Exception:
+                            pass
+                    return self._send(200, {'ok': True, 'n': nb, 'nf': nf, 'note': ' '.join(msgs[-2:])})
                 fn = {'add': tatimma.add, 'del': tatimma.remove, 'pages': tatimma.pages}.get(q.get('mode'), tatimma.remove)
                 n = fn(src, log=msgs.append)
                 return self._send(200, {'ok': True, 'n': n, 'note': ' '.join(msgs[-2:])})
