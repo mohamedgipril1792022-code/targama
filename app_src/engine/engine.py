@@ -812,8 +812,9 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         except Exception:
             review = []; log('تعذّر تجهيز شاشة المراجعة: ' + traceback.format_exc()[-300:])
         try:
-            from .fixhdr import split_header_rows
+            from .fixhdr import split_header_rows, bold_defined
             split_header_rows(E.doc)          # header: one line per row, like his approved reports
+            bold_defined(E.doc)               # («الشركة») always bold
         except Exception:
             pass
         sanitize(E.doc)

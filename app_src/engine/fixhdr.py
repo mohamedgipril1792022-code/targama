@@ -266,6 +266,54 @@ def push_cont_left(d):
     return n
 
 
+DEFINED = re.compile(r'\(\s*["“”«»]\s*(?:الشركة|المجموعة)\s*["“”«»]\s*\)')
+
+
+def _set_bold(r):
+    rpr = r.find(qn('w:rPr'))
+    if rpr is None:
+        rpr = r.makeelement(qn('w:rPr'), {}); r.insert(0, rpr)
+    for tag in ('w:b', 'w:bCs'):
+        x = rpr.find(qn(tag))
+        if x is None:
+            rpr.insert(0, rpr.makeelement(qn(tag), {}))
+        elif x.get(qn('w:val')) in ('0', 'false'):
+            x.attrib.pop(qn('w:val'))
+
+
+def bold_defined(d):
+    """(«الشركة») where the report defines it is always bold"""
+    n = 0
+    for p in d.element.body.iter(qn('w:p')):
+        full = _txt(p)
+        spans = [m.span() for m in DEFINED.finditer(full)]
+        if not spans:
+            continue
+        pos = 0
+        for r in list(p.iter(qn('w:r'))):
+            ts = r.findall(qn('w:t'))
+            if len(ts) != 1:
+                pos += len(_txt(r)); continue
+            t = ts[0].text or ''
+            a, b = pos, pos + len(t)
+            pos = b
+            cuts = sorted({a, b} | {x for s0, e0 in spans for x in (s0, e0) if a < x < b})
+            if not any(s0 < b and e0 > a for s0, e0 in spans):
+                continue
+            pieces = []
+            for x0, x1 in zip(cuts, cuts[1:]):
+                nr = copy.deepcopy(r); nt = nr.find(qn('w:t')); nt.text = t[x0 - a:x1 - a]
+                nt.set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
+                if any(s0 <= x0 and x1 <= e0 for s0, e0 in spans):
+                    _set_bold(nr)
+                pieces.append(nr)
+            for nr in pieces:
+                r.addprevious(nr)
+            r.getparent().remove(r)
+        n += len(spans)
+    return n
+
+
 def fix(path, orig_path):
     """-> (section breaks restored, page fields restored)"""
     from .engine import sanitize
@@ -277,6 +325,7 @@ def fix(path, orig_path):
     nf = restore_page_fields(d)
     split_header_rows(d)
     push_cont_left(d)
+    bold_defined(d)
     st = d.settings.element
     for x in st.findall(qn('w:updateFields')):
         st.remove(x)
