@@ -8,6 +8,7 @@
 - «في الصفحات X إلى Y» under the statements typed over by hand: the page fields are put back.
 - The end-of-notes bookmark, if it was deleted, is put back (the fields need it)."""
 import copy
+import difflib
 import os
 import re
 
@@ -166,6 +167,76 @@ def restore_page_fields(d):
     return n
 
 
+CUR = re.compile(r'[()]?\s*بالريال\s+القطر[يى]\s*[()]?')
+
+
+def _set_text(p, text):
+    ts = list(p.iter(qn('w:t')))
+    if not ts:
+        return
+    ts[0].text = text
+    ts[0].set('{http://www.w3.org/XML/1998/namespace}space', 'preserve')
+    for t in ts[1:]:
+        t.text = ''
+
+
+def header_currency(d):
+    """statement headers: «(بالريال القطري)» sits in the left cell of the date row, the date cell has the date only
+    (like his approved reports); reversed brackets fixed. -> rows changed"""
+    n = 0
+    seen = set()
+    for s in d.sections:
+        for h in (s.header, s.first_page_header):
+            try:
+                if h.is_linked_to_previous:
+                    continue
+                el = h._element
+            except Exception:
+                continue
+            if id(el) in seen:
+                continue
+            seen.add(id(el))
+            for tr in el.iter(qn('w:tr')):
+                tcs = tr.findall(qn('w:tc'))
+                if len(tcs) < 2:
+                    continue
+                date = next((tc for tc in tcs if re.search(r'كما\s*في|عن\s*السنة', _txt(tc))), None)
+                if date is None:
+                    continue
+                others = [tc for tc in tcs if tc is not date]
+                has_cur_other = next((tc for tc in others if CUR.search(_txt(tc))), None)
+                dt = _txt(date)
+                changed = False
+                if CUR.search(dt):
+                    for p in date.findall(qn('w:p')):
+                        t = _txt(p)
+                        if CUR.search(t):
+                            _set_text(p, re.sub(r'\s{2,}', ' ', CUR.sub('', t)).strip())
+                    changed = True
+                    if has_cur_other is None:
+                        empty = next((tc for tc in others if not _txt(tc).strip()), None)
+                        if empty is not None:
+                            src_r = next((r for r in date.iter(qn('w:r')) if r.find(qn('w:rPr')) is not None), None)
+                            p = empty.find(qn('w:p'))
+                            if p is not None:
+                                for r in list(p.findall(qn('w:r'))):
+                                    p.remove(r)
+                                r = copy.deepcopy(src_r) if src_r is not None else p.makeelement(qn('w:r'), {})
+                                for ch in list(r):
+                                    if ch.tag != qn('w:rPr'):
+                                        r.remove(ch)
+                                t = r.makeelement(qn('w:t'), {}); t.text = '(بالريال القطري)'
+                                r.append(t); p.append(r)
+                                has_cur_other = empty
+                if has_cur_other is not None:
+                    for p in has_cur_other.findall(qn('w:p')):
+                        t = _txt(p)
+                        if CUR.search(t) and t.strip() != '(بالريال القطري)':
+                            _set_text(p, '(بالريال القطري)'); changed = True
+                n += changed
+    return n
+
+
 def split_header_rows(d):
     """header tables: a cell with two or more lines («البيانات المالية» + «عن السنة المنتهية ...») becomes one row
     per line, like his approved reports (each line in its own row, with the row's border under it)"""
@@ -182,6 +253,13 @@ def split_header_rows(d):
             if id(el) in seen:
                 continue
             seen.add(id(el))
+            for p in list(el.iter(qn('w:p'))):         # «البيانات المالية عن السنة …» in one line -> two lines
+                t = _txt(p)
+                m = re.search(r'(البيانات المالية)\s+(عن\s+السنة.*)$', t)
+                if m and p.getparent() is not None and p.getparent().tag == qn('w:tc'):
+                    p2 = copy.deepcopy(p)
+                    _set_text(p, t[:m.end(1)]); _set_text(p2, m.group(2))
+                    p.addnext(p2)
             for tr in list(el.iter(qn('w:tr'))):
                 tcs = tr.findall(qn('w:tc'))
                 lines = [[p for p in tc.findall(qn('w:p')) if _txt(p).strip()] for tc in tcs]
@@ -357,7 +435,7 @@ def renumber_main(d):
             start = i
     if start is None:
         return []
-    mp, last, new = {}, 0, 0
+    last, new = 0, 0
     heads = []
     for e in blocks[start:]:
         if e.tag != qn('w:p'):
@@ -370,31 +448,97 @@ def renumber_main(d):
         if repage.RX_CONT.search(tt):
             heads.append((e, m, n, True)); continue
         if not (last < n <= last + 5):
-            continue                                   # a numbered list inside a note, not a heading
-        last = n; new += 1
-        mp[n] = new
-        heads.append((e, m, n, False))
-    changes = [(o, n) for o, n in mp.items() if o != n]
+            # a repeated or out-of-place number («16» twice, «18» after «25»): still a note heading when it looks
+            # like one (short title, no sentence ending); a numbered list inside a note is not bold-short like this
+            title = tt[len(m.group(0)):].strip()
+            if n == 1 or n > last + 5 or len(title) > 60 or title.endswith(('.', ':', '؛', '،')) or len(title) < 3:
+                continue
+        last = max(last, n); new += 1
+        heads.append((e, m, n, False, new))
+        continue
+    # each heading gets its new number; a «(تتمة)» repeat takes the number of the note it follows
+    changes, cur_new, seen_old, by_title = [], None, {}, {}
+    key = lambda e, m: re.sub(r'[\s\u0640.()]+|تتمة', '', ' '.join(_txt(e).split())[len(m.group(0)):])[:30]
+    for h in heads:
+        e, m, n, cont = h[:4]
+        if cont:
+            nn = by_title.get(key(e, m), cur_new if cur_new is not None else n)
+        else:
+            nn = h[4]; cur_new = nn
+            seen_old.setdefault(n, nn)
+            by_title[key(e, m)] = nn
+            if nn != n:
+                changes.append((n, nn))
+        t = _txt(e)
+        k = t.find(m.group(1))
+        mt = re.match(r'\s*\d{1,3}\s*[.\-–]\s*(?:\.\s*)*', t)
+        tidy = t[:k] + '%d. ' % nn
+        if nn != n or (mt and t[:mt.end()] != tidy):
+            _replace_prefix(e, mt.end() if mt else k + len(m.group(1)), tidy)
+    olds = [h[2] for h in heads if not h[3]]
+    dups = {o for o in olds if olds.count(o) > 1}
+    mp = {o: nn for o, nn in seen_old.items()}         # for references: first note that had that number
+    try:
+        d._tg_numap = ({o: nn for o, nn in mp.items() if o not in dups}, dups)
+    except Exception:
+        pass
     if not changes:
         return []
-    for e, m, n, cont in heads:                        # headings (and their «(تتمة)» repeats)
-        nn = mp.get(n, n)
-        if nn != n:
-            t = _txt(e)
-            k = t.find(m.group(1))
-            _replace_prefix(e, k + len(m.group(1)), t[:k] + str(nn))
     def remap(x):                                      # «4» / «4.2» -> new main number
         mm = re.fullmatch(r'(\d{1,3})((?:\.\d{1,2})*)', x)
         if not mm:
             return x
         return str(mp.get(int(mm.group(1)), int(mm.group(1)))) + mm.group(2)
-    for e in blocks[start:]:                           # sub-notes keep following their main note
-        if e.tag == qn('w:p'):
-            sm = SUB.match(_txt(e))
-            if sm and int(sm.group(2)) in mp and mp[int(sm.group(2))] != int(sm.group(2)):
-                t = _txt(e); k = t.find(sm.group(2))
-                _replace_prefix(e, k + len(sm.group(2)), t[:k] + str(mp[int(sm.group(2))]))
-    # the «إيضاح» column of the statements (tables before the notes)
+    # (sub-notes: renumber_notes() runs next and numbers them under the heading they sit under)
+    # «إيضاح 4» / «الإيضاح رقم 4.2» in the text
+    rx = re.compile(r'((?:الإيضاح|إيضاح|الايضاح|ايضاح)\s*(?:رقم\s*)?\(?\s*)(\d{1,3}(?:\.\d{1,2})*)(?![\d])')
+    for p in body.iter(qn('w:p')):
+        for t in p.iter(qn('w:t')):
+            if t.text and rx.search(t.text):
+                t.text = rx.sub(lambda m: m.group(1) + remap(m.group(2)), t.text)
+    return changes
+
+
+def _norm_ar(x):
+    x = re.sub(r'[\u064B-\u0652\u0640()\[\]/\\,.،:؛\-–]', ' ', x)
+    x = x.translate(str.maketrans('أإآىة', 'ااايه'))
+    ws = [w[2:] if w.startswith('ال') and len(w) > 3 else w for w in x.split()]
+    ws = [w[1:] if w.startswith('و') and len(w) > 3 else w for w in ws]
+    return [w for w in ws if w not in ('من', 'في', 'عن', 'على', 'الى', 'او', 'و')]
+
+
+def _sim(label, title):
+    a, b = _norm_ar(label), _norm_ar(title)
+    if not a or not b:
+        return 0.0
+    sa, sb = set(a), set(b)
+    both = len(sa & sb)
+    cover = min(both / len(sb), both / len(sa))       # the row is the note's title, not just mentions it
+    return cover
+
+
+def fix_note_refs(d):
+    """the «إيضاح» column of the statements points at the note whose title matches the row (by meaning of the
+    words, not by the old number). Only confident matches are changed. -> [(row, old, new)]"""
+    body = d.element.body
+    blocks = [e for e in body.iterchildren() if e.tag in (qn('w:p'), qn('w:tbl'))]
+    start = None
+    for i, e in enumerate(blocks):
+        if e.tag == qn('w:p') and _bold(e) and MAIN.match(_txt(e)) and int(MAIN.match(_txt(e)).group(1)) == 1 and \
+                any(_is_sect(x) for x in blocks[:i]):
+            start = i
+    if start is None:
+        return []
+    titles = {}
+    for e in blocks[start:]:
+        if e.tag != qn('w:p'):
+            continue
+        t = ' '.join(_txt(e).split()); m = MAIN.match(t)
+        if m and _bold(e) and len(t) < 90 and not repage.RX_CONT.search(t) and not SUB.match(t):
+            titles.setdefault(int(m.group(1)), t[len(m.group(0)):].strip())
+    if len(titles) < 3:
+        return []
+    out = []
     for tb in [e for e in blocks[:start] if e.tag == qn('w:tbl')]:
         rows = tb.findall(qn('w:tr'))
         col = None
@@ -408,18 +552,29 @@ def renumber_main(d):
             continue
         for tr in rows:
             tcs = tr.findall(qn('w:tc'))
-            if col < len(tcs):
+            if col >= len(tcs):
+                continue
+            v = _txt(tcs[col]).strip()
+            mm = re.fullmatch(r'(\d{1,3})', v)          # «8.1» points at a sub-note: left alone
+            if not mm:
+                continue
+            label = next((_txt(tc).strip() for tc in tcs if re.search(r'[\u0600-\u06FF]{2,}', _txt(tc))), '')
+            if not label:
+                continue
+            scores = sorted(((_sim(label, t), n) for n, t in titles.items()), reverse=True)
+            best, n_best = scores[0]
+            cur = int(mm.group(1))
+            cur_s = next((sc for sc, n in scores if n == cur), 0)
+            numap, dups = getattr(d, '_tg_numap', ({}, set()))
+            if not (best >= 0.8 and best - cur_s >= 0.3) and cur in numap and cur_s < 0.8:
+                n_best, best = numap[cur], 1.0             # no clear title match: follow the renumbering
+            # change only when another note clearly matches better than the one it points at now
+            if n_best != cur and best >= 0.8 and best - cur_s >= 0.3:
                 for t in tcs[col].iter(qn('w:t')):
-                    v = (t.text or '').strip()
-                    if re.fullmatch(r'\d{1,3}(?:\.\d{1,2})*', v):
-                        t.text = (t.text or '').replace(v, remap(v))
-    # «إيضاح 4» / «الإيضاح رقم 4.2» in the text
-    rx = re.compile(r'((?:الإيضاح|إيضاح|الايضاح|ايضاح)\s*(?:رقم\s*)?\(?\s*)(\d{1,3}(?:\.\d{1,2})*)(?![\d])')
-    for p in body.iter(qn('w:p')):
-        for t in p.iter(qn('w:t')):
-            if t.text and rx.search(t.text):
-                t.text = rx.sub(lambda m: m.group(1) + remap(m.group(2)), t.text)
-    return changes
+                    if t.text and mm.group(1) in t.text:
+                        t.text = t.text.replace(mm.group(1), str(n_best), 1); break
+                out.append((label[:30], cur, n_best))
+    return out
 
 
 def renumber_notes(d):
@@ -475,6 +630,37 @@ def renumber_notes(d):
     return changes
 
 
+def note_range(d):
+    """«الإيضاحات المبينة 1 إلى N»: N = the last main note"""
+    nums = []
+    for p in d.element.body.iter(qn('w:p')):
+        t = ' '.join(_txt(p).split()); m = MAIN.match(t)
+        if m and _bold(p) and len(t) < 90 and not repage.RX_CONT.search(t) and not SUB.match(t):
+            nums.append(int(m.group(1)))
+    if len(nums) < 3:
+        return None
+    last = max(nums)
+    for p in d.element.body.iter(qn('w:p')):
+        t = _txt(p).replace('ـ', '')
+        if not ('الصفحات' in t and re.search('الإيض|الايض', t)):
+            continue
+        found = []
+        for r in p.iter(qn('w:r')):
+            x = _txt(r)
+            if 'الصفحات' in x:
+                break
+            for tt in r.findall(qn('w:t')):
+                if re.search(r'\d', tt.text or ''):
+                    found.append(tt)
+        if len(found) >= 1:
+            tt = found[-1]
+            nums_in = re.findall(r'\d+', tt.text)
+            if nums_in and nums_in[-1] != str(last) and (len(found) >= 2 or len(nums_in) >= 2):
+                i = tt.text.rfind(nums_in[-1])
+                tt.text = tt.text[:i] + str(last) + tt.text[i + len(nums_in[-1]):]
+    return last
+
+
 def fix(path, orig_path):
     """-> (section breaks restored, page fields restored)"""
     from .engine import sanitize
@@ -485,10 +671,13 @@ def fix(path, orig_path):
     nb = restore_breaks(d, orig)
     nf = restore_page_fields(d)
     split_header_rows(d)
+    header_currency(d)
     push_cont_left(d)
     bold_defined(d)
     renumber_main(d)
     renumber_notes(d)
+    fix_note_refs(d)
+    note_range(d)
     st = d.settings.element
     for x in st.findall(qn('w:updateFields')):
         st.remove(x)

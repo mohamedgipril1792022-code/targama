@@ -45,8 +45,16 @@ HOUSE = [
     {'wrong': 'مدفوعات الإيجار', 'right': 'مدفوعات مطلوبات الإيجار', 'en': 'Payment of lease liabilities', 'except': ['مدفوعات مطلوبات الإيجار']},
     {'wrong': '', 'right': 'النقد والأرصدة البنكية', 'en': 'Cash and bank balances', 'except': []},
     {'wrong': '', 'right': 'ذمم تجارية مدينة', 'en': 'Trade receivables', 'except': []},
+    # learned from Al Watnya Concrete 2025 (نسخة ٣٩)
+    {'wrong': 'السحب على المكشوف من البنوك', 'right': 'بنك سحب على المكشوف', 'en': 'Bank overdraft', 'except': []},
+    {'wrong': 'السحب على المكشوف من البنك', 'right': 'بنك سحب على المكشوف', 'en': '', 'except': []},
+    {'wrong': 'الفائدة على', 'right': 'الفوائد على', 'en': '', 'except': []},
+    {'wrong': 'اتفاقيات الإيجار', 'right': 'عقود الإيجار', 'en': '', 'except': []},
+    {'wrong': 'الإنهاءات', 'right': 'الإستبعادات', 'en': '', 'except': []},
+    {'wrong': 'تكلفة السلع المباعة', 'right': 'تكلفة البضاعة المباعة', 'en': 'Cost of goods sold', 'except': []},
+    {'wrong': '', 'right': 'القروض والتمويلات', 'en': 'Loans and borrowings', 'except': []},
 ]
-HOUSE_VER = 22
+HOUSE_VER = 39
 
 
 def _clean(e):

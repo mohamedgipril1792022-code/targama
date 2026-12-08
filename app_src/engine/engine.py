@@ -723,6 +723,15 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                 f['text'] = f'{job[0][:40]}: ' + f['text']
                 flags.append(f)
 
+        # ---- 3b) notes in the PDF's order (the template may have them in another order) ----
+        try:
+            moved = reorder_notes(E, D, plan)
+            if moved:
+                log('ترتيب الإيضاحات اتظبط زي الـPDF (%d إيضاح اتنقل).' % moved)
+                flags.append('ترتيب الإيضاحات اتغير عن القالب عشان يطابق الـPDF (%d إيضاح اتنقل) — راجع الترتيب.' % moved)
+        except Exception as ex:
+            log('تنبيه: ترتيب الإيضاحات ما اتظبطش (%s).' % ex)
+
         # ---- 4) headers ----
         log('رؤوس الصفحات...')
         if hp:
@@ -816,12 +825,20 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         try:
             from .fixhdr import split_header_rows, bold_defined, renumber_notes, renumber_main
             split_header_rows(E.doc)          # header: one line per row, like his approved reports
+            from .fixhdr import header_currency
+            header_currency(E.doc)            # «(بالريال القطري)» in the left cell of the date row
             bold_defined(E.doc)               # («الشركة») always bold
             rm = renumber_main(E.doc)         # 1, 2, 4 -> 1, 2, 3 (statements' note column follows)
             if rm:
                 log('ترقيم الإيضاحات الرئيسية اتصلح: ' + '، '.join('%s←%s' % (n, o) for o, n in rm[:12]))
                 flags.append('ترقيم الإيضاحات الرئيسية اتصلح عن الإنجليزي (ومعاه عمود «إيضاح» في القوائم): ' + '، '.join('%s بقى %s' % (o, n) for o, n in rm[:12]))
+            from .fixhdr import fix_note_refs
             rn = renumber_notes(E.doc)        # 3.1, 3.3 -> 3.1, 3.2 whatever the English did
+            fr = fix_note_refs(E.doc)         # «إيضاح» column -> the note whose title matches the row
+            from .fixhdr import note_range
+            note_range(E.doc)                 # «الإيضاحات المبينة 1 إلى N»
+            if fr:
+                flags.append('رقم الإيضاح في القوائم اتصلح ليطابق عنوان الإيضاح: ' + '، '.join('«%s» %s بقى %s' % x for x in fr[:15]))
             if rn:
                 log('ترقيم الإيضاحات الفرعية اتصلح: ' + '، '.join('%s←%s' % (n, o) for o, n in rn[:12]))
                 flags.append('ترقيم الإيضاحات الفرعية اتصلح عن الإنجليزي: ' + '، '.join('%s بقى %s' % (o, n) for o, n in rn[:12]))
@@ -886,6 +903,69 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                 wturn.__exit__(None, None, None)
             except RuntimeError:
                 pass
+
+
+def reorder_notes(E, D, plan):
+    """move each note (with whatever was added after it) so the notes follow the PDF's order. Section breaks stay
+    where they are (a landscape page keeps its table): notes are reordered inside each section. -> notes moved"""
+    body = E.body
+    notes = [sec for _t, sec, _p in plan if sec is not None and sec.get('kind') == 'note']
+    if len(notes) < 2:
+        return 0
+    is_sect = lambda k: k.tag == W('p') and k.find(W('pPr') + '/' + W('sectPr')) is not None
+    kids = [k for k in body.iterchildren() if k.tag in (W('p'), W('tbl'))]
+    pos = {id(k): i for i, k in enumerate(kids)}
+
+    def first_el(sec):
+        alive = [e for e in sec['els'] if id(e) in pos]
+        return min(alive, key=lambda e: pos[id(e)]) if alive else None
+    starts = [(first_el(sec), sec) for sec in notes]
+    starts = [x for x in starts if x[0] is not None]
+    by_body = sorted(starts, key=lambda x: pos[id(x[0])])
+    if len(by_body) < 2 or [id(x[1]) for x in by_body] == [id(x[1]) for x in starts]:
+        return 0
+    seg = {}                                           # section number of each note's start
+    n_sect = 0
+    marks = []
+    for k in kids:
+        marks.append(n_sect)
+        if is_sect(k):
+            n_sect += 1
+    pdf_rank = {id(sec): r for r, (_e, sec) in enumerate(starts)}
+    moved = 0
+    groups = {}
+    for el, sec in by_body:
+        groups.setdefault(marks[pos[id(el)]], []).append((el, sec))
+    for g, items in groups.items():
+        if len(items) < 2:
+            continue
+        want = sorted(items, key=lambda x: pdf_rank[id(x[1])])
+        if [id(x[1]) for x in want] == [id(x[1]) for x in items]:
+            continue
+        # block of each note: from its start to the next note's start in this section, or to the section's end
+        blocks = {}
+        for j, (el, sec) in enumerate(items):
+            a = pos[id(el)]
+            if j + 1 < len(items):
+                b = pos[id(items[j + 1][0])]
+            else:
+                b = a
+                while b < len(kids) and marks[b] == g and not is_sect(kids[b]):
+                    b += 1
+            blocks[id(sec)] = [k for k in kids[a:b] if not is_sect(k)]
+        tail = blocks[id(items[-1][1])]
+        anchor = tail[-1].getnext() if tail else None
+        for _el, sec in items:
+            for k in blocks[id(sec)]:
+                body.remove(k)
+        for _el, sec in want:
+            for k in blocks[id(sec)]:
+                if anchor is not None:
+                    anchor.addprevious(k)
+                else:
+                    body.append(k)
+        moved += sum(1 for a, b in zip(items, want) if a[1] is not b[1])
+    return moved
 
 
 LEGAL = r'(?:ذ\.?\s*م\.?\s*م\.?|ش\.?\s*م\.?\s*[قخع]\.?|ش\.?\s*ش\.?\s*و\.?|ذات\s+مسؤولية\s+محدودة)'
