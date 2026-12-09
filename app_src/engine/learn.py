@@ -110,11 +110,12 @@ def to_docx(src, out_dir):
         from . import word_pages
         if not word_pages.available():
             raise RuntimeError('ملف .doc محتاج Word عشان يتحوّل. احفظه من Word بصيغة .docx وارفعه تاني.')
-        ws = word_pages.WordSession()
-        try:
-            ws.to_docx(src, mid)
-        finally:
-            ws.close()
+        with word_pages.turn(lambda *a: None):           # one Word job at a time
+            ws = word_pages.WordSession()
+            try:
+                ws.to_docx(src, mid)
+            finally:
+                ws.close()
     else:
         shutil.copyfile(src, mid)
     out = os.path.join(out_dir, 'final.docx')

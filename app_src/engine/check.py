@@ -1,0 +1,177 @@
+# -*- coding: utf-8 -*-
+"""«افحص التقرير» (نسخة ٤٠): a list of problems in the Word file before delivery. Reads only — nothing is changed.
+
+Each problem: {'lvl': 'err'|'warn', 'what': short type, 'text': details, 'where': a few words to search for in Word}."""
+import copy
+import os
+import re
+
+import docx
+from docx.oxml.ns import qn
+
+from . import fixhdr, repage
+
+AR = 'ء-ي'
+GLUED = re.compile(r'[%s]*[ةى][%s]+' % (AR, AR))            # «ة» / «ى» can only end a word: «مدينةوذمم»
+LATIN = re.compile(r'[A-Za-z][A-Za-z\'\-]{2,}')
+OK_LATIN = {'WLL', 'W.L.L', 'LLC', 'QFC', 'QAR', 'QR', 'IFRS', 'IAS', 'IFRIC', 'ISA', 'ISAs', 'IESBA', 'SME', 'SMEs',
+            'VAT', 'ECL', 'CGU', 'CEO', 'CFO', 'Ltd', 'Co', 'Inc', 'PDF', 'Error'}
+DIG = str.maketrans('٠١٢٣٤٥٦٧٨٩٬٫', '0123456789,.')
+NUMCELL = re.compile(r'^\(?-?[\d,]+(?:\.\d+)?\)?$')
+TOTAL = re.compile(r'^(?:ال)?(?:إجمالي|اجمالي|مجموع)(?![\u0621-\u064A])')
+NAMES = {'محمد', 'أحمد', 'احمد', 'علي', 'عبد', 'عبدالله'}
+
+
+def _txt(e):
+    return ''.join(x.text or '' for x in e.iter(qn('w:t')))
+
+
+def _short(t, n=8):
+    return ' '.join(t.split()[:n])
+
+
+def _num(t):
+    s = ''.join(t.split()).translate(DIG).replace('−', '-')
+    if s in ('-', '–', '—'):
+        return 0.0
+    if not NUMCELL.match(s):
+        return None
+    neg = s.startswith('(') and s.endswith(')')
+    s = s.strip('()').replace(',', '')
+    try:
+        v = float(s)
+    except ValueError:
+        return None
+    return -v if neg else v
+
+
+def _paras(d):
+    body = d.element.body
+    for p in body.iter(qn('w:p')):
+        t = ' '.join(_txt(p).split())
+        if t:
+            yield p, t
+
+
+def check(path, orig_path=None):
+    d = docx.Document(path)
+    out = []
+
+    def add(lvl, what, text, where=''):
+        if sum(1 for x in out if x['what'] == what) < 25:
+            out.append({'lvl': lvl, 'what': what, 'text': text, 'where': where})
+
+    # 1) page numbers broken
+    for p, t in _paras(d):
+        if 'Error!' in t or 'خطأ!' in t:
+            add('err', 'رقم صفحة بايظ', 'فيه «Error!» مكان رقم صفحة. دوس «صلّح الهيدرز» ثم «تحديث أرقام الصفحات».', _short(t))
+
+    # 2) words glued together / English left over / brackets
+    for p, t in _paras(d):
+        for m in GLUED.finditer(t):
+            w = m.group(0)
+            if len(w) >= 5:
+                add('err', 'كلمتين لازقين', 'الكلمة «%s» شكلها كلمتين من غير مسافة.' % w, w)
+        lat = [w for w in LATIN.findall(t) if w not in OK_LATIN and w.upper() not in OK_LATIN]
+        ar = len(re.findall('[%s]' % AR, t))
+        if lat and ar:
+            add('warn', 'كلام إنجليزي', 'فيه إنجليزي جوه فقرة عربي: %s' % '، '.join(lat[:5]), _short(t))
+        elif lat and len(lat) >= 4 and not ar:
+            add('warn', 'فقرة إنجليزي', 'فقرة كلها إنجليزي، يمكن ما اتترجمتش.', _short(t))
+        tb_ = re.sub(r'^\s*[\w\u200c]{1,3}\s*\)\s*', '', t)          # «أ) …» list item
+        o, c = tb_.count('(') + tb_.count('['), tb_.count(')') + tb_.count(']')
+        if o != c and len(t) > 15:
+            add('warn', 'أقواس', 'عدد الأقواس اللي بتفتح (%d) مش زي اللي بتقفل (%d).' % (o, c), _short(t))
+        if '()' in t.replace(' ', ''):
+            add('warn', 'أقواس', 'أقواس فاضية.', _short(t))
+        if re.search(r'\b(\S{3,})\s+\1\b', t):
+            w = re.search(r'\b(\S{3,})\s+\1\b', t).group(1)
+            if not re.fullmatch(r'[\d٠-٩,٬.()\-]+', w) and w not in NAMES:
+                add('warn', 'كلمة مكررة', 'الكلمة «%s» مكتوبة مرتين ورا بعض.' % w, w + ' ' + w)
+
+    # 3) note numbers, sub-notes and the statements' «إيضاح» column: what the repair would change (on a copy)
+    try:
+        dd = copy.deepcopy(d)
+        if orig_path and os.path.exists(orig_path):
+            nb = fixhdr.restore_breaks(dd, docx.Document(orig_path))
+            if nb:
+                add('err', 'هيدرز', '%d فاصل سكشن اتمسح، فقوائم ورا بعض طالعة بنفس الهيدر. دوس «صلّح الهيدرز».' % nb)
+        nf = fixhdr.restore_page_fields(dd)
+        if nf:
+            add('warn', 'أرقام صفحات بالإيد', '%d رقم صفحة متكتب بالإيد بدل الحقل، مش هيتحدث لوحده. دوس «صلّح الهيدرز».' % nf)
+        ch = fixhdr.renumber_main(dd)
+        if ch:
+            add('err', 'ترقيم الإيضاحات', 'الإيضاحات الرئيسية مش بالترتيب: ' + '، '.join('%d ← %d' % (a, b) for a, b in ch[:8])
+                + '. دوس «صلّح الهيدرز» ويرقّمها.')
+        ch = fixhdr.renumber_notes(dd)
+        if ch:
+            add('err', 'ترقيم الإيضاحات الفرعية', 'إيضاحات فرعية مش بالترتيب: ' + '، '.join('%s ← %s' % (a, b) for a, b in ch[:8])
+                + '. دوس «صلّح الهيدرز».')
+        ch = fixhdr.fix_note_refs(dd)
+        for lab, a, b in ch[:10]:
+            add('err', 'عمود إيضاح', 'في القوائم: «%s» مكتوب جنبه إيضاح %d، والإيضاح اللي بنفس العنوان رقمه %d.' % (lab, a, b), lab)
+    except Exception as ex:
+        add('warn', 'فحص الترقيم', 'ما قدرتش أفحص الترقيم (%s).' % ex)
+
+    # 4) duplicate main headings (same number twice after renumbering is impossible, but same title twice is suspicious)
+    seen = {}
+    for p, t in _paras(d):
+        m = fixhdr.MAIN.match(t)
+        if m and fixhdr._bold(p) and len(t) < 90 and not repage.RX_CONT.search(t) and not fixhdr.SUB.match(t):
+            k = re.sub(r'[\sـ.()]+', '', t[len(m.group(0)):])[:30]
+            if k and k in seen and seen[k] != m.group(1):
+                add('warn', 'إيضاح مكرر', 'العنوان «%s» موجود مرتين (إيضاح %s وإيضاح %s).' % (_short(t[len(m.group(0)):], 6), seen[k], m.group(1)), _short(t))
+            seen.setdefault(k, m.group(1))
+
+    # 5) (تتمة) somewhere other than the top of a page: a heading line that is followed by nothing of its own
+    for p, t in _paras(d):
+        if repage.RX_CONT.search(t) and len(t) > 120:
+            add('warn', 'تتمة', 'كلمة (تتمة) جوه فقرة طويلة، مش عنوان.', _short(t))
+
+    # 6) totals: a «إجمالي/مجموع» row that no run of rows (or of sub-totals) above it adds up to — clear cases only
+    from itertools import combinations
+    for tb in d.element.body.iter(qn('w:tbl')):
+        hist = []                                        # (nums, is_total) for rows with numbers
+        for tr in tb.findall(qn('w:tr')):
+            cells = [' '.join(_txt(tc).split()) for tc in tr.findall(qn('w:tc'))]
+            label = next((c for c in cells if re.search('[%s]{2,}' % AR, c)), '')
+            nums = [_num(c) for c in cells]
+            if not any(v is not None for v in nums):
+                continue
+            is_tot = bool(TOTAL.match(label)) or not label      # a row of numbers with no words is a sub-total
+            if is_tot and label and len(hist) >= 2:
+                for ci, tv in enumerate(nums):
+                    if tv is None or abs(tv) < 1:
+                        continue
+                    col = [(h[ci] if ci < len(h) else None, t_) for h, t_ in hist]
+                    col = [(v, t_) for v, t_ in col if v is not None]
+                    if len(col) < 2:
+                        continue
+                    ok = False
+                    s_ = 0.0
+                    for v, _t in reversed(col):          # any run of rows right above it
+                        s_ += v
+                        if abs(abs(s_) - abs(tv)) <= 1.5:
+                            ok = True; break
+                    if not ok:
+                        s_ = 0.0
+                        for v, t_ in reversed(col):      # the plain rows since the last sub-total
+                            if t_:
+                                break
+                            s_ += v
+                        ok = abs(abs(s_) - abs(tv)) <= 1.5
+                    if not ok:
+                        tots = [v for v, t_ in col if t_][-10:]
+                        for k in range(1, len(tots) + 1):
+                            if any(abs(abs(sum(c_)) - abs(tv)) <= 1.5 for c_ in combinations(tots, k)):
+                                ok = True; break
+                    if not ok:
+                        plain = sum(v for v, t_ in col if not t_)
+                        add('warn', 'إجمالي', '«%s» = %s، ومش لاقي بنود فوقه مجموعها كده (مجموع البنود %s). راجعه.'
+                            % (_short(label, 6), cells[ci], '{:,.0f}'.format(plain)), _short(label, 6))
+                        break
+            hist.append((nums, is_tot))
+
+    order = {'err': 0, 'warn': 1}
+    out.sort(key=lambda x: order[x['lvl']])
+    return out

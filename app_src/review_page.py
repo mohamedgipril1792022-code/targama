@@ -34,6 +34,8 @@ details{margin-top:10px;color:var(--mut)}details .ar{color:var(--fg);font-size:1
 </style></head><body>
 <header><a href="/" style="text-decoration:none;color:inherit;font-size:1.4em;padding:0 6px" title="رجوع للصفحة الرئيسية">→</a><h1 id="ttl">مراجعة</h1><span class="cnt" id="cnt"></span>
 <select id="flt"><option value="todo">اللي لسه ما اتراجعش</option><option value="all">كل البنود</option><option value="new">الجديد (أخضر)</option><option value="edit">المعدّل (أصفر)</option><option value="note">الملاحظات والفروق</option><option value="deleted">المحذوف</option></select>
+<select id="ord" title="ترتيب البنود"><option value="doc">مراجعة الكل بترتيب التقرير</option><option value="imp">ترتيب حسب الأهم (اللي ما اتغيرش في الآخر)</option></select>
+<button id="chk" style="padding:5px 12px;border:1px solid var(--ac);border-radius:8px;background:transparent;color:var(--ac);font-weight:600;cursor:pointer" title="يدوّر على المشاكل في ملف الورد قبل التسليم، من غير ما يغيّر حاجة">افحص التقرير</button>
 <button id="fin" style="padding:5px 12px;border:0;border-radius:8px;background:var(--ac);color:var(--acf);font-weight:600;cursor:pointer">تسليم نهائي</button>
 <button id="openw" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer">فتح ملف الورد</button>
 <button id="tadd" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer" title="يحط عناوين (تتمة) أول كل صفحة بيكمل فيها موضوع، زي ما البرنامج بيعمل">إضافة التتمة</button>
@@ -49,16 +51,20 @@ details{margin-top:10px;color:var(--mut)}details .ar{color:var(--fg);font-size:1
 const $=id=>document.getElementById(id);const F=new URLSearchParams(location.search).get('f');
 let D=null,LIST=[],POS=0,CUR_SRC=null,CUR_PAGE=null;
 const KIND={new:'جديد',newtable:'جدول جديد',edit:'معدّل',table:'جدول معدّل',conflict:'فرق أرقام',flag:'ملاحظة',deleted:'محذوف'};
+const RANK={conflict:0,flag:1,new:2,newtable:2,edit:3,deleted:4,table:5};
+const rank=it=>it.chg==='num'?9:it.chg==='std'?8:(RANK[it.kind]??6);
+try{const o=localStorage.getItem('tg_ord');if(o)document.getElementById('ord').value=o}catch(e){}
 const grp=k=>({new:'new',newtable:'new',edit:'edit',table:'edit',conflict:'note',flag:'note',deleted:'deleted'}[k]);
 async function load(){D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();$('ttl').textContent='مراجعة — '+D.title;build(true)}
 function build(first){const f=$('flt').value,cur=LIST[POS];
   LIST=D.items.filter(it=>f==='all'||(f==='todo'?!D.done[it.id]:grp(it.kind)===f));
+  if($('ord').value==='imp'){const ix=new Map(D.items.map((x,i)=>[x.id,i]));LIST.sort((a,b)=>rank(a)-rank(b)||ix.get(a.id)-ix.get(b.id))}
   POS=Math.max(0,cur?LIST.findIndex(x=>x.id===cur.id):0);if(POS<0)POS=0;show()}
 function stats(){const n=D.items.length,d=Object.keys(D.done).filter(k=>D.done[k]).length;
   $('cnt').textContent=(LIST.length?('بند '+(POS+1)+' من '+LIST.length+' · '):'')+'اتراجع '+d+' من '+n;$('pb').style.width=(n?d/n*100:0)+'%'}
 function show(){stats();const it=LIST[POS];
   if(!it){$('card').innerHTML='<p style="font-size:1.1rem">'+(D.items.length&&Object.keys(D.done).length>=D.items.length?'✓ خلصت مراجعة كل البنود.':'مفيش بنود هنا.')+'</p>';return}
-  let h='<div class="meta"><span class="badge b-'+it.kind+'">'+KIND[it.kind]+'</span>'+(it.title?'<span class="sec">'+esc(it.title)+'</span>':'')+(it.page?'<span class="sec">· '+(it.src==='cr'?'السجل':'التقرير')+' ص '+it.page+'</span>':'')+(D.done[it.id]?'<span class="done-tag">✓ اتراجع</span>':'')+'</div>';
+  let h='<div class="meta"><span class="badge b-'+it.kind+'">'+KIND[it.kind]+'</span>'+(it.chg==='num'?'<span class="badge" title="الكلام زي القالب، الأرقام بس اللي اتغيرت">أرقام بس</span>':it.chg==='std'?'<span class="badge" title="النص ده موجود في تقرير معتمد قبل كده">صياغة معتمدة</span>':'')+(it.title?'<span class="sec">'+esc(it.title)+'</span>':'')+(it.page?'<span class="sec">· '+(it.src==='cr'?'السجل':'التقرير')+' ص '+it.page+'</span>':'')+(D.done[it.id]?'<span class="done-tag">✓ اتراجع</span>':'')+'</div>';
   h+='<div class="ar">'+it.html+'</div>';
   if(it.before)h+='<details><summary>النص في القالب قبل التعديل</summary><div class="ar">'+esc(it.before)+'</div></details>';
   $('card').innerHTML=h;$('card').scrollTop=0;
@@ -71,6 +77,21 @@ async function ok(){const it=LIST[POS];if(!it)return;D.done[it.id]=true;
   fetch('/rv/mark',{method:'POST',body:JSON.stringify({f:F,id:it.id,done:true})});
   if($('flt').value==='todo'){LIST.splice(POS,1);if(POS>=LIST.length)POS=Math.max(0,LIST.length-1);show()}else go(1)}
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);$('ok').onclick=ok;$('flt').onchange=()=>build();
+$('ord').onchange=()=>{try{localStorage.setItem('tg_ord',$('ord').value)}catch(e){}POS=0;LIST=[];build()};
+$('chk').onclick=async()=>{const old=document.getElementById('chkbox');if(old)old.remove();
+  const d=document.createElement('div');d.id='chkbox';
+  d.style.cssText='position:fixed;inset:60px 16px auto auto;width:min(560px,92vw);max-height:78vh;overflow:auto;background:var(--card);color:var(--fg);border:2px solid var(--ac);border-radius:14px;padding:14px;box-shadow:0 6px 24px #0004;z-index:9;direction:rtl';
+  d.innerHTML='<b>فحص التقرير</b> <button type="button" data-a="x" style="float:left">قفل</button><div class="m" style="margin-top:.5em">احفظ ملف الورد الأول لو فيه تعديلات... جاري الفحص</div>';
+  document.body.appendChild(d);d.querySelector('[data-a=x]').onclick=()=>d.remove();
+  let r;try{r=await (await fetch('/rv/check',{method:'POST',body:JSON.stringify({f:F})})).json()}catch(e){r={ok:false,error:'الاتصال اتقطع'}}
+  const m=d.querySelector('.m');
+  if(!r.ok){m.textContent='✗ '+r.error;return}
+  if(!r.items.length){m.innerHTML='✓ مالقيتش مشاكل. (الفحص بيدوّر على: الترقيم، عمود إيضاح، الهيدرز، Error!، كلمات لازقة، إنجليزي متنسي، أقواس، إجماليات)';return}
+  const ne=r.items.filter(x=>x.lvl==='err').length;
+  m.innerHTML='<p style="margin:.2em 0 .6em">'+(ne?'<b style="color:#b00">'+ne+' مشكلة مهمة</b> و':'')+(r.items.length-ne)+' تنبيه للمراجعة. «نسخ» بينسخ كلام تدوّر عليه في Word (Ctrl+F).</p>'
+   +r.items.map((x,i)=>'<div style="border-top:1px solid var(--bd);padding:.45em 0"><span class="badge" style="background:'+(x.lvl==='err'?'var(--r)':'var(--y)')+'">'+esc(x.what)+'</span> '+esc(x.text)
+     +(x.where?' <button type="button" data-i="'+i+'" style="padding:0 8px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">نسخ</button>':'')+'</div>').join('');
+  m.querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(r.items[+b.dataset.i].where);b.textContent='✓ اتنسخ'}catch(e){b.textContent='مش متاح'}});};
 $('openw').onclick=()=>fetch('/rv/open?f='+encodeURIComponent(F));
 $('copy').onclick=async()=>{const it=LIST[POS];if(!it)return;const t=document.createElement('div');t.innerHTML=it.html;
   let s=(t.textContent||'').replace(/\s+/g,' ').trim();s=s.split(' ').slice(0,8).join(' ');

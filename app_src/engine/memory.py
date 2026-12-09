@@ -133,7 +133,18 @@ def _key(company):
     return ('n_' + re.sub(r'[^\w]+', '_', nm)) if nm else ''
 
 
-def save_template(final_docx, company, report=''):
+YEAR = re.compile(r'(?:31|٣١)\s*(?:ديسمبر|مارس|يونيو|سبتمبر)\s*((?:19|20)\d\d|[١٢][٠٩][٠-٩][٠-٩])')
+
+
+def year_of(docx_path):
+    try:
+        m = YEAR.search(' '.join(paragraphs(docx_path)[:40]))
+        return m.group(1).translate(str.maketrans('٠١٢٣٤٥٦٧٨٩', '0123456789')) if m else ''
+    except Exception:
+        return ''
+
+
+def save_template(final_docx, company, report='', year=''):
     k = _key(company)
     if not k:
         return None
@@ -142,19 +153,41 @@ def save_template(final_docx, company, report=''):
     shutil.copyfile(final_docx, dst)
     idx = _load(TPL_IDX, {})
     idx[k] = {'name_ar': (company or {}).get('name_ar') or '', 'cr': (company or {}).get('cr') or '',
-              'file': os.path.basename(dst), 'report': report, 'date': datetime.date.today().isoformat()}
+              'file': os.path.basename(dst), 'report': report, 'date': datetime.date.today().isoformat(),
+              'year': year or year_of(dst)}
     _save(TPL_IDX, idx)
     return idx[k]
 
 
+def _nm(s):
+    s = re.sub(r'[\u064B-\u0652\u0640]', '', str(s or ''))
+    s = re.sub('[إأآ]', 'ا', s).replace('ة', 'ه').replace('ى', 'ي')
+    s = re.sub(r'ذ\s*\.?\s*م\s*\.?\s*م|ش\s*\.?\s*م\s*\.?\s*[قخ]|ذات مسؤوليه محدوده|[()\[\].,«»"]', ' ', s)
+    w = [x[2:] if x.startswith('ال') and len(x) > 4 else x for x in s.split()]
+    return ' '.join(x for x in w if x not in ('شركه', 'ال', 'و'))
+
+
 def find_template(company):
-    """-> (path, info) or (None, None). Matches on CR number first, then the Arabic name."""
+    """-> (path, info) or (None, None). Matches on CR number first, then the Arabic name (also when it is written
+    a little differently: «شركة مطعم بيت الوالدة ذ.م.م» = «مطعم بيت الوالده»)."""
     idx = _load(TPL_IDX, {})
+    cand = []
     for k in (_key({'cr': (company or {}).get('cr')}), _key({'name_ar': (company or {}).get('name_ar')})):
         if k and k in idx:
-            p = os.path.join(TPL_DIR, idx[k]['file'])
-            if os.path.exists(p):
-                return p, dict(idx[k], key=k)
+            cand.append(k)
+    want = _nm((company or {}).get('name_ar'))
+    if not cand and len(want) >= 4:
+        best = None
+        for k, v in idx.items():
+            r = difflib.SequenceMatcher(None, want, _nm(v.get('name_ar'))).ratio()
+            if r >= 0.88 and (best is None or r > best[0]):
+                best = (r, k)
+        if best:
+            cand.append(best[1])
+    for k in cand:
+        p = os.path.join(TPL_DIR, idx[k]['file'])
+        if os.path.exists(p):
+            return p, dict(idx[k], key=k)
     return None, None
 
 

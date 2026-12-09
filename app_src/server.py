@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -95,6 +95,28 @@ def rv_list():
     return sorted(out, key=lambda x: -x['t'])[:15]
 
 
+TAG = re.compile(r'<[^>]+>')
+
+
+def rank_items(r):
+    """for «ترتيب حسب الأهم»: per item 'chg' = 'num' (only numbers changed from the template), 'std' (the text is
+    already approved wording from the library / an approved final) or '' (real change)"""
+    from engine import library
+    std = library.standard()
+    import html as _h
+    for it in r.get('items', []):
+        t = ' '.join(_h.unescape(TAG.sub(' ', it.get('html') or '')).split())
+        k = library.std_key(t)
+        chg = ''
+        if it.get('kind') in ('edit', 'table') and it.get('before') and library.std_key(it['before']) == k:
+            chg = 'num'
+        elif it.get('kind') == 'table' and k and not re.search('[\u0621-\u064A]', TAG.sub('', it.get('html') or '').replace('&nbsp;', '')):
+            chg = 'num'
+        elif k and len(k.split()) >= 4 and std.get(k):
+            chg = 'std'
+        it['chg'] = chg
+
+
 def make_final(d):
     """clean copy for delivery: no colours, no comments, no Excel links"""
     try:
@@ -136,6 +158,13 @@ def make_final(d):
                 note = (note + ' ' if note else '') + '⚠ فيه %d رقم صفحة طالع «Error!» في الملف النهائي: ابعته وأنا أشوفه.' % bad
         except Exception:
             pass
+        try:
+            from engine import check
+            probs = [x for x in check.check(dst) if x['lvl'] == 'err']
+            if probs:
+                note = (note + ' ' if note else '') + '⚠ الفحص لقى %d مشكلة مهمة (زي %s). دوس «افحص التقرير» في شاشة المراجعة.' % (len(probs), probs[0]['what'])
+        except Exception:
+            err(traceback.format_exc())
         if fixed[0] or fixed[1]:
             note = (note + ' ' if note else '') + 'اتصلّح لوحده: %d فاصل سكشن اتمسح (فرجعت الهيدرز) و%d رقم صفحة اتكتب بالإيد.' % fixed
         sug, learned, tpl = [], 0, None
@@ -186,6 +215,11 @@ def learn_final(d, data, fname, mark=None):
         sug = [x for x in learn.word_swaps(orig, final) if x['wrong'] not in known and (x['wrong'], x['right']) not in rev
                and not (x['n'] == 1 and len(x['wrong'].split()) == 1 and len(x['right'].split()) == 1)]
         learned = memory.learn_wording(final, orig=orig)
+        try:
+            from engine import library
+            library.add_paras(final)
+        except Exception:
+            err(traceback.format_exc())
         r = rv_load(d); tpl = None
         if r.get('company'):
             tpl = memory.save_template(final, r['company'], r.get('title', ''))
@@ -310,6 +344,14 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 <div id="libbox" class="card" hidden style="border:2px solid #2f6b4f"><label style="font-weight:400;margin:0"><input type="checkbox" id="uselib" checked> <b>استخدم آخر تقرير اتسلّم لنفس الشركة كقالب</b></label><div class="s" id="libinfo" style="margin:.3em 0 0;font-size:.9rem"></div></div>
 <div class="card"><label for="tpl">٤. قالب تاني <small>— اختياري. لو فاضي هيستخدم القالب المدمج (الوفاق)</small></label><input id="tpl" type="file" accept=".docx,.doc"></div>
 <div class="row"><a class="dl" href="/dictionary" target="_blank" style="text-align:center;color:var(--ac);border-color:var(--ac);font-weight:600;margin:0">القاموس</a><button class="sec" type="button" id="outdir">فتح فولدر النتائج</button></div>
+<div class="card"><label>اللي البرنامج اتعلّمه</label><div class="s" id="lrn" style="margin:0 0 .5em">...</div>
+<div class="row"><a class="dl" href="/backup" style="text-align:center;margin:0" title="ملف واحد فيه القاموس والصياغات وقوالب الشركات والمكتبة. احفظه على فلاشة أو درايف">⬇ نسخة احتياطية</a>
+<label class="dl" style="text-align:center;margin:0;cursor:pointer" title="يرجّع اللي البرنامج اتعلّمه من ملف نسخة احتياطية">⬆ استرجاع من نسخة<input type="file" id="restore" accept=".zip" hidden></label></div>
+<div class="s" id="lrnmsg" style="margin:.4em 0 0;font-size:.9rem"></div>
+<details style="margin-top:.6em"><summary style="cursor:pointer;font-weight:600">مكتبة المعتمدات <span id="libn"></span></summary>
+<p class="s" style="margin:.4em 0;font-size:.9rem">ارفع تقاريرك العربي المعتمدة القديمة (ورد). كل تقرير بيبقى قالب شركته للسنة الجاية حتى لو اسمها في السجل مكتوب مختلف شوية، وصياغته بتتحسب «صياغة معتمدة» في ترتيب المراجعة. تقدر تختار ملفات كتير مرة واحدة.</p>
+<label class="dl" style="text-align:center;cursor:pointer">+ أضف تقارير معتمدة<input type="file" id="libadd" accept=".doc,.docx" multiple hidden></label>
+<div id="liblist" style="font-size:.92rem"></div></details></div>
 
 <div id="prevrv" class="card" hidden><label>مراجعات سابقة</label><div id="rvlist"></div></div>
 <div id="paste" hidden class="card" style="border:2px solid var(--ac,#2f6b4f)"><label>ردود Claude</label>
@@ -357,6 +399,23 @@ function loadRv(){fetch('/rv/list').then(r=>r.json()).then(L=>{
     const r=await (await fetch('/rv/del',{method:'POST',body:JSON.stringify({f})})).json();
     if(r.ok){RVKEY='';loadRv()}else alert(r.error)});});}
 loadRv();
+async function learned(){try{const L=await (await fetch('/learned')).json();
+  $('lrn').textContent='القاموس: '+L.dict+' كلمة · صياغاتك: '+L.wording+' · قوالب شركات: '+L.templates+' · مكتبة المعتمدات: '+L.library+(L.last_auto?' · آخر نسخة احتياطية تلقائية على الجهاز: '+L.last_auto:'');
+  $('libn').textContent='('+L.lib.length+')';
+  $('liblist').innerHTML=L.lib.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px;border-top:1px solid var(--bd);padding:.3em 0"><span style="flex:1">'+esc(x.name_ar)+(x.year?' — '+esc(x.year):'')+' <small class="s">('+esc(x.file)+(x.template?' · قالب الشركة':'')+')</small></span><button class="sec" type="button" data-lid="'+esc(x.id)+'" style="color:#b00;min-width:2.2em;flex:0" title="شيله من المكتبة">✕</button></div>').join('');
+  $('liblist').querySelectorAll('[data-lid]').forEach(b=>b.onclick=async()=>{if(!confirm('أشيل التقرير ده من المكتبة؟ (قالب الشركة لو اتعمل منه بيفضل زي ما هو)'))return;
+    await fetch('/lib/del',{method:'POST',body:JSON.stringify({id:b.dataset.lid})});learned()});}catch(e){}}
+learned();
+$('restore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!confirm('أرجّع اللي البرنامج اتعلّمه من «'+f.name+'»؟\\nالقاموس والصياغات والقوالب الحالية هتتبدل باللي في الملف. نسخة من الحالي بتتحفظ الأول على الجهاز، فلو غلطت تقدر ترجعها.'))return;
+  $('lrnmsg').textContent='جاري الاسترجاع...';
+  let r;try{r=await (await fetch('/restore',{method:'POST',body:await f.arrayBuffer()})).json()}catch(x){r={ok:false,error:'الاتصال اتقطع'}}
+  $('lrnmsg').textContent=r.ok?'✓ اترجّع: القاموس '+r.dict+' · الصياغات '+r.wording+' · القوالب '+r.templates+' · المكتبة '+r.library:'✗ '+r.error;learned()};
+$('libadd').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let ok=0,bad=[];
+  for(let i=0;i<fs.length;i++){const f=fs[i];$('lrnmsg').textContent='جاري إضافة '+(i+1)+' من '+fs.length+': '+f.name+(f.name.toLowerCase().endsWith('.doc')?' (بيتحوّل في Word)':'')+'...';
+    let r;try{r=await (await fetch('/lib/add?name='+encodeURIComponent(f.name),{method:'POST',body:await f.arrayBuffer()})).json()}catch(x){r={ok:false,error:'الاتصال اتقطع'}}
+    if(r.ok)ok++;else bad.push(f.name+': '+r.error)}
+  $('lrnmsg').textContent='✓ اتضاف '+ok+' من '+fs.length+(bad.length?' — ✗ '+bad.join(' · '):'');learned()};
 async function approved(inp){const file=inp.files[0];if(!file)return;const f=inp.dataset.appr;inp.value='';
   const m=[...$('rvlist').querySelectorAll('[data-am]')].find(x=>x.dataset.am===f);m.textContent='جاري المقارنة والتعلّم (لو الملف .doc هيتحوّل في Word)...';
   const r=await (await fetch('/rv/learnfinal?f='+encodeURIComponent(f)+'&name='+encodeURIComponent(file.name),{method:'POST',body:await file.arrayBuffer()})).json();
@@ -813,6 +872,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, REVIEW, 'text/html; charset=utf-8')
         if u.path == '/rv/list':
             return self._send(200, rv_list())
+        if u.path == '/backup':
+            from engine import backup
+            b = backup.make()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/zip')
+            self.send_header('Content-Disposition', "attachment; filename*=UTF-8''" + quote(backup.name()))
+            self.send_header('Content-Length', str(len(b)))
+            self.end_headers(); self.wfile.write(b)
+            return
+        if u.path == '/learned':
+            from engine import backup, library
+            try:
+                autos = sorted(f for f in os.listdir(backup.AUTO) if f.endswith('.zip'))
+            except OSError:
+                autos = []
+            return self._send(200, dict(backup.summary(), lib=library.items(), last_auto=autos[-1][:10] if autos else ''))
         if u.path in ('/rv/data', '/rv/pdf', '/rv/open'):
             d = review_dir(q.get('f', [''])[0])
             if not d:
@@ -820,6 +895,10 @@ class Handler(BaseHTTPRequestHandler):
             with RV_LOCK:
                 r = rv_load(d)
             if u.path == '/rv/data':
+                try:
+                    rank_items(r)
+                except Exception:
+                    err(traceback.format_exc())
                 return self._send(200, r)
             if u.path == '/rv/open':
                 p = os.path.join(d, os.path.basename(r.get('docx', '')))
@@ -923,6 +1002,46 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as ex:
                 err(traceback.format_exc())
                 return self._send(200, {'ok': False, 'error': str(ex)})
+        if u.path in ('/restore', '/lib/add'):
+            q = parse_qs(u.query)
+            n = int(self.headers.get('Content-Length') or 0)
+            if n <= 0 or n > 200 * 1024 * 1024:
+                return self._send(200, {'ok': False, 'error': 'الملف فاضي أو كبير جداً'})
+            data = self.rfile.read(n)
+            try:
+                if u.path == '/restore':
+                    from engine import backup
+                    return self._send(200, dict(backup.restore(data), ok=True))
+                from engine import library
+                name = os.path.basename(q.get('name', [''])[0]) or 'تقرير.docx'
+                if not name.lower().endswith(('.doc', '.docx')):
+                    return self._send(200, {'ok': False, 'error': 'ارفع ملف ورد (.doc أو .docx).'})
+                fd, tmp = tempfile.mkstemp(suffix=os.path.splitext(name)[1]); os.close(fd)
+                try:
+                    with open(tmp, 'wb') as fh:
+                        fh.write(data)
+                    return self._send(200, dict(library.add(tmp, name), ok=True))
+                finally:
+                    os.remove(tmp)
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': str(ex)})
+        if u.path == '/lib/del':
+            from engine import library
+            return self._send(200, {'ok': True, 'n': library.remove(str(self._json().get('id', '')))})
+        if u.path == '/rv/check':
+            q = self._json(); d = review_dir(q.get('f'))
+            if not d:
+                return self._send(404, {'ok': False, 'error': 'المراجعة مش موجودة'})
+            try:
+                src = os.path.join(d, os.path.basename(rv_load(d).get('docx', '')))
+                if not os.path.exists(src):
+                    return self._send(200, {'ok': False, 'error': 'ملف الورد مش موجود في الفولدر.'})
+                from engine import check
+                return self._send(200, {'ok': True, 'items': check.check(src, os.path.join(d, '.targama', 'original.docx'))})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': 'الفحص ما اشتغلش: %s (لو الملف مفتوح في Word احفظه الأول)' % ex})
         if u.path == '/rv/learnfinal':
             q = parse_qs(u.query); d = review_dir(q.get('f', [''])[0])
             if not d:
@@ -1065,6 +1184,11 @@ def housekeeping(port):
             housekeep.close_background_word(err)
             housekeep.delete_tmp(out_root(), err)
         housekeep.clean_work(WORK)
+        try:
+            from engine import backup
+            backup.auto()
+        except Exception:
+            err(traceback.format_exc())
         housekeep.register(port, keep)
     except Exception:
         err(traceback.format_exc())
