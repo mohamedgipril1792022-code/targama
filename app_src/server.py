@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -341,7 +341,7 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 <div class="card"><label for="pdf">١. PDF التقرير المدقق (إنجليزي)</label><input id="pdf" type="file" accept=".pdf"></div>
 <div class="card"><label for="cr">٢. PDF السجل التجاري</label><input id="cr" type="file" accept=".pdf"></div>
 <div class="card"><label for="xl">٣. ملف الإكسيل</label><input id="xl" type="file" accept=".xlsx,.xlsm"></div>
-<div id="libbox" class="card" hidden style="border:2px solid #2f6b4f"><label style="font-weight:400;margin:0"><input type="checkbox" id="uselib" checked> <b>استخدم آخر تقرير اتسلّم لنفس الشركة كقالب</b></label><div class="s" id="libinfo" style="margin:.3em 0 0;font-size:.9rem"></div></div>
+<div id="libbox" class="card" hidden style="border:2px solid #2f6b4f"><label style="font-weight:400;margin:0"><input type="checkbox" id="uselib" checked> <b id="libttl">استخدم آخر تقرير اتسلّم لنفس الشركة كقالب</b></label><div class="s" id="libinfo" style="margin:.3em 0 0;font-size:.9rem"></div></div>
 <div class="card"><label for="tpl">٤. قالب تاني <small>— اختياري. لو فاضي هيستخدم القالب المدمج (الوفاق)</small></label><input id="tpl" type="file" accept=".docx,.doc"></div>
 <div class="row"><a class="dl" href="/dictionary" target="_blank" style="text-align:center;color:var(--ac);border-color:var(--ac);font-weight:600;margin:0">القاموس</a><button class="sec" type="button" id="outdir">فتح فولدر النتائج</button></div>
 <div class="card"><label>اللي البرنامج اتعلّمه</label><div class="s" id="lrn" style="margin:0 0 .5em">...</div>
@@ -458,12 +458,18 @@ function learnBox(S,after){if(!S||!S.length)return;const d=document.createElemen
 const NEED={pdf:'PDF التقرير',cr:'السجل التجاري',xl:'الإكسيل'};
 function ready(){const miss=Object.keys(NEED).filter(k=>!$(k).files[0]).map(k=>NEED[k]);
   $('need').textContent=miss.length?'ناقص: '+miss.join('، '):'';return !miss.length}
-['pdf','cr','xl','tpl'].forEach(i=>$(i).onchange=()=>{if(!JOB)$('go').disabled=!ready();if(i==='cr')libMatch();if(i==='tpl')libShow()});ready();
+['pdf','cr','xl','tpl'].forEach(i=>$(i).onchange=()=>{if(!JOB)$('go').disabled=!ready();if(i==='cr'||i==='pdf')libMatch();if(i==='tpl')libShow()});ready();
 let LIB=null;
-async function libMatch(){LIB=null;libShow();const f=$('cr').files[0];if(!f)return;const fd=new FormData();fd.append('cr',f,f.name);
-  try{const r=await (await fetch('/tpl/match',{method:'POST',body:fd})).json();LIB=r.match||null}catch(e){LIB=null}libShow();}
+let LIBN=0;
+async function libMatch(){LIB=null;libShow();const c=$('cr').files[0],p=$('pdf').files[0];if(!c&&!p)return;const n=++LIBN;const fd=new FormData();
+  if(c)fd.append('cr',c,c.name);if(p)fd.append('pdf',p,p.name);$('libbox').hidden=false;$('libttl').textContent='بدوّر على أقرب قالب في المعتمدات...';$('libinfo').textContent='';
+  let r={};try{r=await (await fetch('/tpl/match',{method:'POST',body:fd})).json()}catch(e){}if(n!==LIBN)return;LIB=r.match||null;libShow();}
 function libShow(){const show=!!LIB&&!$('tpl').files[0];$('libbox').hidden=!show;
-  if(LIB)$('libinfo').textContent=(LIB.name_ar||'')+(LIB.report?' — '+LIB.report:'')+' — اتسلّم '+LIB.date+'. أدق وأسرع من قالب الوفاق.';}
+  if(!LIB)return;
+  if(LIB.near){$('libttl').textContent='مفيش تقرير معتمد للشركة دي قبل كده — أقرب قالب: '+(LIB.name_ar||'')+(LIB.year?' '+LIB.year:'');
+    $('libinfo').textContent='نفس الإيضاحات: '+(LIB.same.join('، ')||'—')+(LIB.miss.length?' · الجديد في التقرير ده (هيتترجم من الإنجليزي): '+LIB.miss.join('، '):'')+'. شيل العلامة لو عايز قالب الوفاق.'}
+  else{$('libttl').textContent='استخدم آخر تقرير اتسلّم لنفس الشركة كقالب';
+    $('libinfo').textContent=(LIB.name_ar||'')+(LIB.report?' — '+LIB.report:'')+(LIB.date?' — اتسلّم '+LIB.date:'')+'. أدق وأسرع من قالب الوفاق.'}}
 function costHint(){const p=$('prov').value,b=$('batch').checked,ok=(p==='claude'||p==='openai');
   $('costhint').textContent=b&&!ok?'وضع الدفعة مش متاح مع المزوّد ده، هيشتغل عادي.':(b?'النتيجة هتتأخر. لو قفلت البرنامج، شغّل نفس الملفات تاني وهيكمل من نفس الدفعة.':'');
   CFG.batch=b;CFG.effort=$('effort').value;}
@@ -476,7 +482,7 @@ $('go').onclick=async()=>{
   if($('prov').value!=='manual'&&!$('key').value.trim()){$('keymsg').textContent='✗ اكتب مفتاح API الأول';return}
   const fd=new FormData();fd.append('key',$('key').value.trim());fd.append('model',$('model').value);fd.append('provider',$('prov').value);
   fd.append('batch',$('batch').checked?'1':'');fd.append('effort',$('effort').value);
-  if(LIB&&!$('tpl').files[0]&&$('uselib').checked)fd.append('lib',LIB.key);
+  if(LIB&&!$('tpl').files[0]&&$('uselib').checked){fd.append('lib',LIB.key);fd.append('libname',(LIB.near?'أقرب تقرير معتمد: ':'آخر تقرير اتسلّم لنفس الشركة: ')+(LIB.name_ar||'')+(LIB.year?' '+LIB.year:''))}
   for(const k of ['pdf','cr','xl','tpl'])if($(k).files[0])fd.append(k,$(k).files[0],$(k).files[0].name);
   $('go').disabled=true;$('res').hidden=true;$('log').textContent='رفع الملفات...';$('log').className='';$('pb').style.width='0';
   const r=await (await fetch('/run',{method:'POST',body:fd})).json();
@@ -743,10 +749,16 @@ def worker(job, fields, files):
         shutil.copyfile(paths['xl'], xl_copy)
         tpl = paths.get('tpl')
         if not tpl and fields.get('lib'):
-            from engine import memory
-            tpl = memory.template_by_key(fields['lib'])
+            from engine import library
+            tpl = library.path_of(fields['lib'], os.path.join(CONFIG_DIR, 'template.docx'))
             if tpl:
-                job.say('القالب: آخر تقرير اتسلّم لنفس الشركة.')
+                job.say('القالب: ' + (fields.get('libname') or 'تقرير معتمد قبل كده') + '.')
+                try:                                   # «إعادة تشغيل» later uses the same template
+                    os.makedirs(os.path.join(out, '.targama'), exist_ok=True)
+                    json.dump({'lib': fields['lib'], 'libname': fields.get('libname', '')},
+                              open(os.path.join(out, '.targama', 'lib.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+                except Exception:
+                    err(traceback.format_exc())
         tpl = tpl or os.path.join(CONFIG_DIR, 'template.docx')
         from engine.manual import NeedPaste
         while True:
@@ -1093,18 +1105,32 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == '/tpl/match':
             try:
                 fields, files = parse_multipart(self)
-                if 'cr' not in files:
+                if 'cr' not in files and 'pdf' not in files:
                     return self._send(200, {'match': None})
-                from engine import memory
-                fd, tmp = tempfile.mkstemp(suffix='.pdf'); os.close(fd)
-                with open(tmp, 'wb') as fh:
-                    fh.write(files['cr'][1])
+                from engine import memory, library, register
+                tmps = {}
+                for k in ('cr', 'pdf'):
+                    if k in files:
+                        fd, tmps[k] = tempfile.mkstemp(suffix='.pdf'); os.close(fd)
+                        with open(tmps[k], 'wb') as fh:
+                            fh.write(files[k][1])
                 try:
-                    comp = memory.company_of_register(tmp)
+                    reg = register.read(tmps['cr']) if 'cr' in tmps else {}
+                    comp = {'name_ar': reg.get('name_ar') or '', 'cr': reg.get('cr_number') or ''}
+                    p, info = memory.find_template(comp) if 'cr' in tmps else (None, None)
+                    if info:                                   # the company's own approved report
+                        return self._send(200, {'match': dict(info, key='T:' + info['key']), 'company': comp})
+                    near = library.closest(tmps.get('pdf'), reg, os.path.join(CONFIG_DIR, 'template.docx'))
                 finally:
-                    os.remove(tmp)
-                p, info = memory.find_template(comp)
-                return self._send(200, {'match': info, 'company': comp})
+                    for t in tmps.values():
+                        try:
+                            os.remove(t)
+                        except OSError:
+                            pass
+                if not near or near['id'] == 'B:':
+                    return self._send(200, {'match': None, 'company': comp, 'near': near})
+                return self._send(200, {'match': {'key': near['id'], 'name_ar': near['name'], 'year': near['year'], 'near': True,
+                                                  'score': near['score'], 'same': near['same'], 'miss': near['miss']}, 'company': comp})
             except Exception as ex:
                 err(traceback.format_exc())
                 return self._send(200, {'match': None, 'error': str(ex)})
@@ -1140,6 +1166,10 @@ class Handler(BaseHTTPRequestHandler):
                 prov = c.get('provider') or 'manual'
                 fields = {'provider': prov, 'key': (c.get('keys') or {}).get(prov, ''), 'model': (c.get('models') or {}).get(prov, ''),
                           'batch': '1' if c.get('batch') else '', 'effort': c.get('effort', 'low')}
+                try:
+                    fields.update(json.load(open(os.path.join(d, '.targama', 'lib.json'), encoding='utf-8')))
+                except (OSError, ValueError):
+                    pass
                 if prov != 'manual' and not fields['key']:
                     return self._send(200, {'ok': False, 'error': 'اكتب مفتاح API الأول.'})
                 jid = time.strftime('job%Y%m%d-%H%M%S-') + uuid.uuid4().hex[:6]
