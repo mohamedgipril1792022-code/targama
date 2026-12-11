@@ -63,12 +63,16 @@ class ManualLLM:
         return ex
 
     def parts(self, reqs):
-        groups, cur, size = [], [], 0
+        """fewer, bigger messages: a section whose paragraphs all come from the translation memory has a tiny
+        reply, so it counts as a quarter of a section (نسخة ٤٢)"""
+        groups, cur, size, w = [], [], 0, 0.0
         for r in reqs:
-            n = len(r[2][-1].get('text', ''))
-            if cur and (size + n > PART_CHARS or len(cur) >= PART_MAX):
-                groups.append(cur); cur, size = [], 0
-            cur.append(r); size += n
+            q = r[2][-1].get('text', '')
+            n = len(q)
+            k = 0.25 if ('"known"' in q and '"text"' not in q and '"table"' not in q) else 1.0
+            if cur and (size + n > PART_CHARS or w + k > PART_MAX):
+                groups.append(cur); cur, size, w = [], 0, 0.0
+            cur.append(r); size += n; w += k
         if cur:
             groups.append(cur)
         return groups

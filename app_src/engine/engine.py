@@ -362,27 +362,52 @@ class Doc:
         except (TypeError, ValueError):
             return page
 
+    def _tm_text(self, o):
+        """the op's text, with "=E12" turned into the saved translation -> (text, english ids) or (None, ids)"""
+        from . import tm
+        t = str(o.get('text', ''))
+        ids = tm.ref_ids(t)
+        if ids:
+            return tm.resolve(t, getattr(self, 'tm_plan', None)), ids
+        return t, _ids(o.get('en'))
+
     def apply(self, ops, sec_title='', page=None):
         E = self.E
+        known = getattr(self, 'tm_known', None) or {}
+        pairs = getattr(self, 'tm_pairs', None)
+        if pairs is None:
+            pairs = self.tm_pairs = []
         for o in ops or []:
+            if not isinstance(o, dict):
+                continue
             try:
                 op = o.get('op')
                 pg = self._pg(o, page)
                 if op == 'keep':
                     continue
+                if op in ('edit', 'delete') and o.get('id') in known:
+                    continue                       # a paragraph from the translation memory stays as it is
                 if op == 'edit':
                     el = self.el(o['id'])
-                    if el is not None and el.tag == W('p') and str(o.get('text', '')).strip():
+                    text, en = self._tm_text(o)
+                    if text is None:
+                        E.warn.append(f'ترجمة محفوظة مش لاقيها ({o.get("text")}) في "{sec_title[:30]}" — الفقرة {o.get("id")} ما اتعدلتش، راجعها.')
+                        continue
+                    if el is not None and el.tag == W('p') and text.strip():
                         self.before.setdefault(el, ' '.join(E.text(el).split()))
-                        E.set_par(el, str(o['text']))
+                        E.set_par(el, text)
                         if pg: self.el_page[el] = pg
+                        if en: pairs.append((en, el))
                 elif op == 'delete':
                     el = self.el(o['id'])
                     if el is not None:
                         E.delete(el)
                 elif op == 'insert_par':
                     like = self.raw(o.get('like')) if o.get('like') else None
-                    text = str(o.get('text', ''))
+                    text, en = self._tm_text(o)
+                    if text is None:
+                        E.warn.append(f'ترجمة محفوظة مش لاقيها ({o.get("text")}) في "{sec_title[:30]}" — فقرة جديدة ما اتحطتش، راجع الـPDF.')
+                        text = ''
                     if like is None or like.tag != W('p'):
                         d = self._donors
                         key = 'body'
@@ -393,9 +418,12 @@ class Doc:
                         like = self.el(d.get(key) or d.get('body'))
                     if like is None or self.el_or_prev(o.get('after')) is None:
                         E.warn.append(f'insert_par بدون مكان: {text[:40]}'); continue
+                    if not text.strip():
+                        continue
                     p = E.new_par(like, text, hl=True)
                     self.put_after(o['after'], p)
                     if pg: self.el_page[p] = pg
+                    if en: pairs.append((en, p))
                     if o.get('blank_before', True) and E.text(self.tail_prev(p)).strip():
                         b = E.new_par(like, '', hl=False); p.addprevious(b)
                     if o.get('new_id'):
@@ -454,6 +482,15 @@ class Doc:
     def tail_prev(self, p):
         prev = p.getprevious()
         return prev if prev is not None and prev.tag == W('p') else p
+
+
+def _ids(v):
+    """"E12", ["E12","E13"], "E12+E13" -> ['E12', 'E13']"""
+    if isinstance(v, str):
+        v = re.split(r'[\s,+،]+', v)
+    if not isinstance(v, (list, tuple)):
+        return []
+    return [str(x).strip() for x in v if re.fullmatch(r'E\d+', str(x).strip())]
 
 
 # ============================ the model ============================
@@ -587,7 +624,35 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         bstate = batch_state(state_dir, [pdf_path, cr_path, xlsx_path, template_src], provider, '' if manual else model, effort) if use_batch else {}
         if manual:
             llm.state = bstate
-        system = [{'type': 'text', 'text': RULES + '\nقاموس المصطلحات (إنجليزي ← العربي الصحيح):\n' + json.dumps(terms_en, ensure_ascii=False)
+        # ---- translation memory: exact English paragraphs translated and approved before (نسخة ٤٢) ----
+        from . import tm
+        units, tmp = [], None
+        D.tm_plan, D.tm_known, D.tm_pairs = {}, {}, []
+        if has_text(pages):
+            try:
+                if use_batch and 'tm' not in bstate and (bstate.get('outline') or bstate.get('answers')):
+                    tmp = None                     # a run started by an older version: its message 1 had no marks
+                else:
+                    units = pdftext.units(pdf_path)
+                    if use_batch and isinstance(bstate.get('tm'), dict):
+                        tmp = bstate['tm']
+                    else:
+                        tpars = [(D.ids[id(el)], E.text(el)) for el in E.P.values()
+                                 if id(el) in D.ids and el.getparent() is not None and E.text(el).strip()]
+                        tmp = tm.prepare(units, tpars)
+                        if use_batch:
+                            bstate['tm'] = tmp; bstate['save']()
+                    pdf_block['text'] = '=== التقرير المدقق الإنجليزي (PDF) ===\n' + tm.pdf_text(units, tmp)
+                    D.tm_plan, D.tm_known = tmp, tm.known_pids(tmp)
+                    st = tmp.get('stat') or {}
+                    sent = st.get('units', 0) - st.get('same', 0) - st.get('have', 0)
+                    log('ذاكرة الترجمة (%d فقرة محفوظة): من %d فقرة إنجليزي، %d زي القالب حرفياً و%d ترجمتها محفوظة — مش هيتبعتوا لـClaude. %d هيتبعتوا.'
+                        % (tm.count(), st.get('units', 0), st.get('same', 0), st.get('have', 0), sent))
+            except Exception as ex:
+                units, tmp = [], None
+                D.tm_plan, D.tm_known = {}, {}
+                log('تنبيه: ذاكرة الترجمة ما اشتغلتش في التقرير ده (%s)، هيتبعت كله زي الأول.' % ex)
+        system = [{'type': 'text', 'text': RULES + (tm.RULE if units else '') + '\nقاموس المصطلحات (إنجليزي ← العربي الصحيح):\n' + json.dumps(terms_en, ensure_ascii=False)
                    + '\nكلمات لا تُستخدم أبداً في الترجمة، واستخدم بدلها الكلمة الصحيحة (الغلط ← الصح):\n' + json.dumps(terms_avoid, ensure_ascii=False)
                    + '\n\nعناصر التنسيق المتاحة للنسخ (donors):\n' + json.dumps(donors, ensure_ascii=False)}]
         ctx = [pdf_block, cr_block]
@@ -638,6 +703,8 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
             """question text for one job, or a ready result dict when no model call is needed"""
             pdf_title, sec, blocks, anchor, ci, n, _sp = job
             if sec is not None:
+                kp = D.tm_known
+                blocks = [{'id': b['id'], 'known': kp[b['id']]} if b.get('id') in kp else b for b in blocks]
                 q = (f'قسم الـPDF: "{pdf_title}"\nقسم القالب المقابل ("{sec["title"]}")' + (f' — الجزء {ci + 1} من {n}' if n > 1 else '') + ':\n'
                      + json.dumps(blocks, ensure_ascii=False)
                      + '\n\nحدّث هذه العناصر لتطابق قسم الـPDF المذكور حسب القواعد.'
@@ -718,6 +785,13 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                         E.delete(el)
         for job, res in zip(jobs, results):
             D.apply(res.get('ops'), job[0], job[6])
+            same = res.get('same')
+            if isinstance(same, dict):
+                for pid_, ids_ in same.items():
+                    if pid_ not in D.tm_known:
+                        D.tm_pairs.append((_ids(ids_), D.el(pid_)))
+        for sid_, pid_ in (D.tm_plan.get('same') or {}).items():
+            D.tm_pairs.append((sid_.split('+'), D.el(pid_)))
             for f in (res.get('flags') or []):
                 f = item(f)
                 f['text'] = f'{job[0][:40]}: ' + f['text']
@@ -845,6 +919,13 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         except Exception:
             pass
         sanitize(E.doc)
+        if units:
+            try:
+                npend = tm.save_pending(out_dir, D.tm_pairs, units, E.text, lambda el: el.getparent() is not None, base)
+                if npend:
+                    log('ذاكرة الترجمة: %d فقرة من التقرير ده هتتحفظ في الذاكرة لما تدوس «تسليم نهائي» أو «علّمه من المعتمدة».' % npend)
+            except Exception as ex:
+                log('تنبيه: فقرات ذاكرة الترجمة ما اتحفظتش (%s).' % ex)
         E.doc.save(out_path)
         pdf_prev = None
         if word is not None:

@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -180,9 +180,15 @@ def make_final(d):
                 tpl = memory.save_template(dst, r['company'], r.get('title', ''))
         except Exception:
             err(traceback.format_exc())
+        tmn = 0
+        try:
+            from engine import tm
+            tmn = tm.learn(src)
+        except Exception:
+            err(traceback.format_exc())
         open_path(d)
         return {'ok': True, 'files': files, 'removed': n, 'note': note, 'suggest': sug, 'learned': learned,
-                'template': bool(tpl)}
+                'template': bool(tpl), 'tm': tmn}
     except PermissionError:
         return {'ok': False, 'error': 'ملف "النهائي" مفتوح في Word. اقفله وجرّب تاني.'}
     except Exception as ex:
@@ -215,6 +221,12 @@ def learn_final(d, data, fname, mark=None):
         sug = [x for x in learn.word_swaps(orig, final) if x['wrong'] not in known and (x['wrong'], x['right']) not in rev
                and not (x['n'] == 1 and len(x['wrong'].split()) == 1 and len(x['right'].split()) == 1)]
         learned = memory.learn_wording(final, orig=orig)
+        tmn = 0
+        try:
+            from engine import tm
+            tmn = tm.learn(final, orig=orig, run_dir=d)
+        except Exception:
+            err(traceback.format_exc())
         try:
             from engine import library
             library.add_paras(final)
@@ -223,7 +235,7 @@ def learn_final(d, data, fname, mark=None):
         r = rv_load(d); tpl = None
         if r.get('company'):
             tpl = memory.save_template(final, r['company'], r.get('title', ''))
-        res = {'ok': True, 'sim': before, 'suggest': sug, 'learned': learned, 'template': bool(tpl)}
+        res = {'ok': True, 'sim': before, 'suggest': sug, 'learned': learned, 'template': bool(tpl), 'tm': tmn}
         with RV_LOCK:
             r = rv_load(d)
             r['approved'] = dict(res, file=fname, mark=mark or '', date=time.strftime('%Y-%m-%d'))
@@ -400,7 +412,7 @@ function loadRv(){fetch('/rv/list').then(r=>r.json()).then(L=>{
     if(r.ok){RVKEY='';loadRv()}else alert(r.error)});});}
 loadRv();
 async function learned(){try{const L=await (await fetch('/learned')).json();
-  $('lrn').textContent='القاموس: '+L.dict+' كلمة · صياغاتك: '+L.wording+' · قوالب شركات: '+L.templates+' · مكتبة المعتمدات: '+L.library+(L.last_auto?' · آخر نسخة احتياطية تلقائية على الجهاز: '+L.last_auto:'');
+  $('lrn').textContent='القاموس: '+L.dict+' كلمة · صياغاتك: '+L.wording+' · ذاكرة الترجمة: '+(L.tm||0)+' فقرة · قوالب شركات: '+L.templates+' · مكتبة المعتمدات: '+L.library+(L.last_auto?' · آخر نسخة احتياطية تلقائية على الجهاز: '+L.last_auto:'');
   $('libn').textContent='('+L.lib.length+')';
   $('liblist').innerHTML=L.lib.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px;border-top:1px solid var(--bd);padding:.3em 0"><span style="flex:1">'+esc(x.name_ar)+(x.year?' — '+esc(x.year):'')+' <small class="s">('+esc(x.file)+(x.template?' · قالب الشركة':'')+')</small></span><button class="sec" type="button" data-lid="'+esc(x.id)+'" style="color:#b00;min-width:2.2em;flex:0" title="شيله من المكتبة">✕</button></div>').join('');
   $('liblist').querySelectorAll('[data-lid]').forEach(b=>b.onclick=async()=>{if(!confirm('أشيل التقرير ده من المكتبة؟ (قالب الشركة لو اتعمل منه بيفضل زي ما هو)'))return;
@@ -421,7 +433,7 @@ async function approved(inp){const file=inp.files[0];if(!file)return;const f=inp
   const r=await (await fetch('/rv/learnfinal?f='+encodeURIComponent(f)+'&name='+encodeURIComponent(file.name),{method:'POST',body:await file.arrayBuffer()})).json();
   if(!r.ok){m.textContent='✗ '+r.error;return}
   RVKEY='';loadRv();
-  alert('✓ اتعلّم من المعتمدة. شغل البرنامج كان مطابق لها بنسبة '+r.sim+'%'+(r.learned?'\\nاتحفظت '+r.learned+' صياغة.':'')+(r.template?'\\nواتحفظت كقالب للشركة دي.':'')+(r.suggest.length?'\\nفيه '+r.suggest.length+' كلمة مقترحة للقاموس: دوس على اللينك تحت اسم التقرير.':''))}
+  alert('✓ اتعلّم من المعتمدة. شغل البرنامج كان مطابق لها بنسبة '+r.sim+'%'+(r.learned?'\\nاتحفظت '+r.learned+' صياغة.':'')+(r.tm?'\\nذاكرة الترجمة: اتحفظت '+r.tm+' فقرة.':'')+(r.template?'\\nواتحفظت كقالب للشركة دي.':'')+(r.suggest.length?'\\nفيه '+r.suggest.length+' كلمة مقترحة للقاموس: دوس على اللينك تحت اسم التقرير.':''))}
 async function rerun(f){
   if(JOB&&!$('go').textContent.startsWith('تحديث ملف جديد')&&$('go').disabled){return}
   $('go').disabled=true;$('res').hidden=true;$('log').textContent='تشغيل نفس ملفات «'+f+'» تاني...';$('log').className='';$('pb').style.width='0';
@@ -445,6 +457,7 @@ async function finalize(f,box){
   box.textContent=r.ok?('✓ اتعمل: '+r.files.join(' و ')+' — في نفس الفولدر. اتشال '+r.removed.hl+' تظليل و'+r.removed.cm+' تعليق و'+r.removed.link+' لينك.'+(r.note?' '+r.note:'')):('✗ '+r.error);
   if(r.ok){learnBox(r.suggest,box);
     const extra=[];if(r.learned)extra.push('اتحفظت '+r.learned+' صياغة من تعديلاتك، وهتتطبق لوحدها في التقارير الجاية');
+    if(r.tm)extra.push('واتحفظت '+r.tm+' فقرة في ذاكرة الترجمة، مش هتتبعت لـClaude تاني');
     if(r.template)extra.push('واتحفظ الملف كقالب للشركة دي للسنة الجاية');
     if(extra.length)box.textContent+=' — '+extra.join('، ')+'.';}}
 function learnBox(S,after){if(!S||!S.length)return;const d=document.createElement('div');d.className='card';d.style.border='2px solid #d9a400';
@@ -876,6 +889,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == '/mem':
             from engine import memory
             return self._send(200, {'items': memory.wording_list()})
+        if u.path == '/tm':
+            from engine import tm
+            return self._send(200, {'count': tm.count()})
         if u.path == '/dict':
             from engine import dictionary
             return self._send(200, {'entries': dictionary.load()})
@@ -1096,6 +1112,10 @@ class Handler(BaseHTTPRequestHandler):
                 err(traceback.format_exc())
                 return self._send(200, {'ok': False, 'error': 'التحديث فشل والنسخة الحالية زي ما هي: %s' % ex})
             threading.Timer(1.5, lambda: os._exit(0)).start()
+            return self._send(200, {'ok': True})
+        if u.path == '/tm/clear':
+            from engine import tm
+            tm.clear()
             return self._send(200, {'ok': True})
         if u.path == '/mem/del':
             from engine import memory

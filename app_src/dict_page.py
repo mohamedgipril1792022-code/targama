@@ -25,6 +25,10 @@ mark{background:var(--y);color:inherit}#tout{margin-top:8px;font-size:1.05rem}
 <div class="card"><label><b>صياغاتك المحفوظة</b> <span id="mcount" class="s"></span></label>
 <p class="s" style="margin:.3em 0">فقرات عدّلتها قبل التسليم النهائي. لما البرنامج يكتب نفس الفقرة تاني، بيحط صياغتك (بالأرقام الجديدة) ويعلّمها أصفر.</p>
 <div id="mlist"></div><div class="row" style="margin-top:6px"><button class="del" id="mall" hidden>مسح كل الصياغات</button></div></div>
+<div class="card"><label><b>ذاكرة الترجمة</b> <span id="tmcount" class="s"></span></label>
+<p class="s" style="margin:.3em 0">فقرات إنجليزي اتترجمت واتسلّمت قبل كده. لو نفس الفقرة رجعت <b>حرفياً</b> في تقرير جديد، ترجمتها بتتاخد من هنا ومش بتتبعت لـClaude. أي اختلاف ولو كلمة أو رقم، الفقرة بتتبعت عادي.
+بتتملا لوحدها لما تدوس «تسليم نهائي» أو «علّمه من المعتمدة».</p>
+<div class="row" style="margin-top:6px"><button class="del" id="tmclr" hidden>مسح ذاكرة الترجمة</button></div></div>
 </main><script>
 const $=id=>document.getElementById(id);let E=[],T=null;
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -49,4 +53,7 @@ async function mload(){const m=await (await fetch('/mem')).json();$('mcount').te
   $('mlist').querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{await fetch('/mem/del',{method:'POST',body:JSON.stringify({key:m.items[+b.dataset.k].key})});mload()});}
 $('mall').onclick=async()=>{if(!confirm('مسح كل الصياغات المحفوظة؟'))return;await fetch('/mem/del',{method:'POST',body:JSON.stringify({all:true})});mload()};
 mload();
+async function tmload(){const m=await (await fetch('/tm')).json();$('tmcount').textContent='('+m.count+' فقرة)';$('tmclr').hidden=!m.count}
+$('tmclr').onclick=async()=>{if(!confirm('مسح كل ذاكرة الترجمة؟ الفقرات هتتبعت لـClaude تاني لحد ما تتملا من جديد.'))return;await fetch('/tm/clear',{method:'POST',body:'{}'});tmload()};
+tmload();
 </script></body></html>"""
