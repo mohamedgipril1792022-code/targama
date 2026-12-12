@@ -93,21 +93,70 @@ def restore(data):
     return summary()
 
 
-def auto(tag='تلقائي'):
-    """a copy in %APPDATA%\\Targama\\backups (once a day at start, and before every restore); the last few are kept"""
+def default_dir():
+    """OneDrive (when the laptop has it) so the daily copy also leaves the laptop"""
+    od = os.environ.get('OneDrive') or os.environ.get('OneDriveConsumer') or os.environ.get('OneDriveCommercial')
+    if od and os.path.isdir(od):
+        return os.path.join(od, 'برنامج الترجمة - نسخ احتياطية')
+    return ''
+
+
+def auto(tag='تلقائي', extra=None):
+    """the daily copy (نسخة ٤٣): in %APPDATA%\\Targama\\backups (last few kept) and, when set, in the folder the user
+    chose (flash drive / OneDrive / D:) — there the last 30 days are kept. Once a day; also before every restore."""
     os.makedirs(AUTO, exist_ok=True)
     today = datetime.date.today().isoformat()
     if tag == 'تلقائي' and any(f.startswith(today) for f in os.listdir(AUTO)):
+        _extra(extra, today)
         return None
     if not any(True for _ in _items()):
         return None
     p = os.path.join(AUTO, '%s_%s_%s.zip' % (today, datetime.datetime.now().strftime('%H%M%S'), tag))
     with open(p, 'wb') as f:
         f.write(make())
-    old = sorted(f for f in os.listdir(AUTO) if f.endswith('.zip'))
-    for f in old[:-KEEP]:
+    _trim(AUTO, KEEP)
+    if tag == 'تلقائي':
+        _extra(extra, today)
+    return p
+
+
+def _trim(d, keep):
+    old = sorted(f for f in os.listdir(d) if f.endswith('.zip'))
+    for f in old[:-keep]:
         try:
-            os.remove(os.path.join(AUTO, f))
+            os.remove(os.path.join(d, f))
         except OSError:
             pass
-    return p
+
+
+def _extra(d, today):
+    """today's copy in the user's folder, if it isn't there yet (a flash drive that wasn't plugged in gets it next time)"""
+    if not d:
+        return None
+    try:
+        os.makedirs(d, exist_ok=True)
+        if any(f.startswith(today) and f.endswith('.zip') for f in os.listdir(d)):
+            return None
+        src = sorted(f for f in os.listdir(AUTO) if f.startswith(today) and f.endswith('.zip'))
+        dst = os.path.join(d, '%s نسخة احتياطية برنامج الترجمة.zip' % today)
+        if src:
+            shutil.copyfile(os.path.join(AUTO, src[-1]), dst + '.tmp')
+        else:
+            with open(dst + '.tmp', 'wb') as f:
+                f.write(make())
+        os.replace(dst + '.tmp', dst)
+        _trim(d, 30)
+        return dst
+    except OSError:
+        return None                                   # folder not reachable now (flash drive out): next time
+
+
+def status(extra=None):
+    def last(d):
+        try:
+            z = sorted(f for f in os.listdir(d) if f.endswith('.zip'))
+            return z[-1][:10] if z else ''
+        except OSError:
+            return ''
+    return {'last_auto': last(AUTO), 'dir': extra or '', 'last_dir': last(extra) if extra else '',
+            'dir_ok': bool(extra) and os.path.isdir(extra)}

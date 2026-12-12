@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """Local web UI (127.0.0.1 only) for the audit-report updater."""
-import uuid, json, os, re, shutil, socket, sys, tempfile, threading, time, traceback, webbrowser
+import subprocess, uuid, json, os, re, shutil, socket, sys, tempfile, threading, time, traceback, webbrowser
 from email.parser import BytesParser
 from email.policy import default as email_default
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -44,6 +44,25 @@ def remember(provider, key, model, batch=None, effort=None):
     if effort is not None:
         c['effort'] = effort if effort in ('low', 'medium', 'high') else ''
     save_cfg(c)
+
+
+def backup_dir():
+    c = load_cfg()
+    if 'backup_dir' in c:
+        return c['backup_dir']
+    from engine import backup
+    return backup.default_dir()
+
+
+def backup_daily():
+    """the daily backup: at start, then checked every hour while the program stays open"""
+    from engine import backup
+    while True:
+        try:
+            backup.auto(extra=backup_dir())
+        except Exception:
+            err(traceback.format_exc())
+        time.sleep(3600)
 
 
 def save_cfg(c):
@@ -360,6 +379,8 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 <div class="row"><a class="dl" href="/backup" style="text-align:center;margin:0" title="ملف واحد فيه القاموس والصياغات وقوالب الشركات والمكتبة. احفظه على فلاشة أو درايف">⬇ نسخة احتياطية</a>
 <label class="dl" style="text-align:center;margin:0;cursor:pointer" title="يرجّع اللي البرنامج اتعلّمه من ملف نسخة احتياطية">⬆ استرجاع من نسخة<input type="file" id="restore" accept=".zip" hidden></label></div>
 <div class="s" id="lrnmsg" style="margin:.4em 0 0;font-size:.9rem"></div>
+<div class="s" id="bkd" style="margin:.5em 0 0;font-size:.9rem"></div>
+<div class="row" style="margin-top:.3em"><button class="sec" type="button" id="bkpick" style="margin:0" title="كل يوم البرنامج بيحط نسخة في الفولدر ده لوحده (آخر ٣٠ يوم)">📁 فولدر النسخة اليومية</button><button class="sec" type="button" id="bkoff" style="margin:0" hidden>وقّف النسخة في الفولدر</button></div>
 <details style="margin-top:.6em"><summary style="cursor:pointer;font-weight:600">مكتبة المعتمدات <span id="libn"></span></summary>
 <p class="s" style="margin:.4em 0;font-size:.9rem">ارفع تقاريرك العربي المعتمدة القديمة (ورد). كل تقرير بيبقى قالب شركته للسنة الجاية حتى لو اسمها في السجل مكتوب مختلف شوية، وصياغته بتتحسب «صياغة معتمدة» في ترتيب المراجعة. تقدر تختار ملفات كتير مرة واحدة.</p>
 <label class="dl" style="text-align:center;cursor:pointer">+ أضف تقارير معتمدة<input type="file" id="libadd" accept=".doc,.docx" multiple hidden></label>
@@ -414,10 +435,17 @@ loadRv();
 async function learned(){try{const L=await (await fetch('/learned')).json();
   $('lrn').textContent='القاموس: '+L.dict+' كلمة · صياغاتك: '+L.wording+' · ذاكرة الترجمة: '+(L.tm||0)+' فقرة · قوالب شركات: '+L.templates+' · مكتبة المعتمدات: '+L.library+(L.last_auto?' · آخر نسخة احتياطية تلقائية على الجهاز: '+L.last_auto:'');
   $('libn').textContent='('+L.lib.length+')';
+  const B=L.bk||{};$('bkoff').hidden=!B.dir;
+  $('bkd').innerHTML=B.dir?('النسخة اليومية التلقائية بتتحفظ كمان في: <b>'+esc(B.dir)+'</b>'+(B.dir_ok?(B.last_dir?' — آخر نسخة: '+esc(B.last_dir):''):' — <b style="color:#b00">الفولدر مش موجود دلوقتي</b> (لو فلاشة، دخّلها والنسخة هتتحط لوحدها)'))
+    :'النسخة اليومية التلقائية بتتحفظ على اللاب بس. اختار فولدر (فلاشة أو OneDrive) عشان تتحفظ برا اللاب كمان.';
   $('liblist').innerHTML=L.lib.map(x=>'<div class="row" style="flex-wrap:nowrap;gap:6px;border-top:1px solid var(--bd);padding:.3em 0"><span style="flex:1">'+esc(x.name_ar)+(x.year?' — '+esc(x.year):'')+' <small class="s">('+esc(x.file)+(x.template?' · قالب الشركة':'')+')</small></span><button class="sec" type="button" data-lid="'+esc(x.id)+'" style="color:#b00;min-width:2.2em;flex:0" title="شيله من المكتبة">✕</button></div>').join('');
   $('liblist').querySelectorAll('[data-lid]').forEach(b=>b.onclick=async()=>{if(!confirm('أشيل التقرير ده من المكتبة؟ (قالب الشركة لو اتعمل منه بيفضل زي ما هو)'))return;
     await fetch('/lib/del',{method:'POST',body:JSON.stringify({id:b.dataset.lid})});learned()});}catch(e){}}
 learned();
+$('bkpick').onclick=async()=>{$('bkd').textContent='اختار الفولدر من النافذة اللي فتحت (ممكن تكون ورا المتصفح)...';
+  let r;try{r=await (await fetch('/backup/pick')).json()}catch(e){r={ok:false,error:'الاتصال اتقطع'}}
+  if(!r.ok&&!r.cancel)$('lrnmsg').textContent='✗ '+r.error;learned()};
+$('bkoff').onclick=async()=>{if(!confirm('أوقف حفظ النسخة اليومية في الفولدر ده؟ (النسخة على اللاب بتفضل شغالة)'))return;await fetch('/backup/off');learned()};
 $('restore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
   if(!confirm('أرجّع اللي البرنامج اتعلّمه من «'+f.name+'»؟\\nالقاموس والصياغات والقوالب الحالية هتتبدل باللي في الملف. نسخة من الحالي بتتحفظ الأول على الجهاز، فلو غلطت تقدر ترجعها.'))return;
   $('lrnmsg').textContent='جاري الاسترجاع...';
@@ -915,7 +943,29 @@ class Handler(BaseHTTPRequestHandler):
                 autos = sorted(f for f in os.listdir(backup.AUTO) if f.endswith('.zip'))
             except OSError:
                 autos = []
-            return self._send(200, dict(backup.summary(), lib=library.items(), last_auto=autos[-1][:10] if autos else ''))
+            return self._send(200, dict(backup.summary(), lib=library.items(), last_auto=autos[-1][:10] if autos else '',
+                                        bk=backup.status(backup_dir())))
+        if u.path == '/backup/pick':                           # Windows folder dialog
+            ps = ("Add-Type -AssemblyName System.Windows.Forms;$f=New-Object System.Windows.Forms.FolderBrowserDialog;"
+                  "$f.Description='اختار الفولدر اللي النسخة الاحتياطية اليومية تتحفظ فيه (فلاشة، OneDrive، D:)';"
+                  "$f.ShowNewFolderButton=$true;$w=New-Object System.Windows.Forms.Form;$w.TopMost=$true;"
+                  "if($f.ShowDialog($w) -eq 'OK'){[Console]::OutputEncoding=[Text.Encoding]::UTF8;$f.SelectedPath}")
+            try:
+                r = subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', ps], capture_output=True, timeout=600,
+                                   creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+                path = r.stdout.decode('utf-8', 'replace').strip()
+            except Exception as ex:
+                return self._send(200, {'ok': False, 'error': 'ما قدرتش أفتح اختيار الفولدر (%s)' % ex})
+            if not path:
+                return self._send(200, {'ok': False, 'cancel': True})
+            from engine import backup
+            path = os.path.join(path, 'برنامج الترجمة - نسخ احتياطية') if not path.rstrip('\\/').endswith('نسخ احتياطية') else path
+            c = load_cfg(); c['backup_dir'] = path; save_cfg(c)
+            backup.auto(extra=path)
+            return self._send(200, dict(backup.status(path), ok=True))
+        if u.path == '/backup/off':
+            c = load_cfg(); c['backup_dir'] = ''; save_cfg(c)
+            return self._send(200, {'ok': True})
         if u.path in ('/rv/data', '/rv/pdf', '/rv/open'):
             d = review_dir(q.get('f', [''])[0])
             if not d:
@@ -1234,11 +1284,7 @@ def housekeeping(port):
             housekeep.close_background_word(err)
             housekeep.delete_tmp(out_root(), err)
         housekeep.clean_work(WORK)
-        try:
-            from engine import backup
-            backup.auto()
-        except Exception:
-            err(traceback.format_exc())
+        threading.Thread(target=backup_daily, daemon=True).start()
         housekeep.register(port, keep)
     except Exception:
         err(traceback.format_exc())
