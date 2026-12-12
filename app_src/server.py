@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٤٤', '١٢-١٢-٢٠٢٦'), ('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -453,7 +453,10 @@ $('restore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   $('lrnmsg').textContent=r.ok?'✓ اترجّع: القاموس '+r.dict+' · الصياغات '+r.wording+' · القوالب '+r.templates+' · المكتبة '+r.library:'✗ '+r.error;learned()};
 $('libadd').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let ok=0,bad=[];
   for(let i=0;i<fs.length;i++){const f=fs[i];$('lrnmsg').textContent='جاري إضافة '+(i+1)+' من '+fs.length+': '+f.name+(f.name.toLowerCase().endsWith('.doc')?' (بيتحوّل في Word)':'')+'...';
-    let r;try{r=await (await fetch('/lib/add?name='+encodeURIComponent(f.name),{method:'POST',body:await f.arrayBuffer()})).json()}catch(x){r={ok:false,error:'الاتصال اتقطع'}}
+    let r;try{r=await (await fetch('/lib/add?name='+encodeURIComponent(f.name),{method:'POST',body:await f.arrayBuffer()})).json()}catch(x){r=null}
+    if(!r){let alive=false;try{alive=(await fetch('/learned')).ok}catch(x){}
+      if(!alive){$('lrnmsg').innerHTML='<b style="color:#b00">✗ البرنامج اتقفل أو اتفتح من جديد</b>، فالصفحة دي مبقتش متوصلة بيه. اتضاف '+ok+' من '+fs.length+'. افتح البرنامج تاني من أيقونته واختار الملفات اللي فاضلة (اللي اتضافت مش بتتكرر).';learned();return}
+      r={ok:false,error:'الاتصال اتقطع'}}
     if(r.ok)ok++;else bad.push(f.name+': '+r.error)}
   $('lrnmsg').textContent='✓ اتضاف '+ok+' من '+fs.length+(bad.length?' — ✗ '+bad.join(' · '):'');learned()};
 async function approved(inp){const file=inp.files[0];if(!file)return;const f=inp.dataset.appr;inp.value='';
@@ -1092,6 +1095,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(200, dict(backup.restore(data), ok=True))
                 from engine import library
                 name = os.path.basename(q.get('name', [''])[0]) or 'تقرير.docx'
+                err('مكتبة المعتمدات: بضيف ' + name)
                 if not name.lower().endswith(('.doc', '.docx')):
                     return self._send(200, {'ok': False, 'error': 'ارفع ملف ورد (.doc أو .docx).'})
                 fd, tmp = tempfile.mkstemp(suffix=os.path.splitext(name)[1]); os.close(fd)

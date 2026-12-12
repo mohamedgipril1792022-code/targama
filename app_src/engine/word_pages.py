@@ -69,7 +69,7 @@ def _mark(el, name, bid, at_end):
 
 
 class WordSession:
-    def __init__(self):
+    def __init__(self, fonts=True):
         import comtypes, comtypes.client
         try:
             comtypes.CoInitialize()
@@ -78,10 +78,12 @@ class WordSession:
         self.app = comtypes.client.CreateObject('Word.Application')
         self.app.Visible = False
         self.app.DisplayAlerts = 0
-        try:
-            self.fonts = {self.app.FontNames.Item(i) for i in range(1, self.app.FontNames.Count + 1)}
-        except Exception:
-            self.fonts = set()
+        self.fonts = set()
+        if fonts:                                   # reading every font name is slow; only the report needs it
+            try:
+                self.fonts = {self.app.FontNames.Item(i) for i in range(1, self.app.FontNames.Count + 1)}
+            except Exception:
+                self.fonts = set()
 
     def has_font(self, name):
         return (not self.fonts) or name in self.fonts
