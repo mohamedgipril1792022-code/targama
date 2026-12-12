@@ -53,7 +53,7 @@ let D=null,LIST=[],POS=0,CUR_SRC=null,CUR_PAGE=null;
 const KIND={new:'جديد',newtable:'جدول جديد',edit:'معدّل',table:'جدول معدّل',conflict:'فرق أرقام',flag:'ملاحظة',deleted:'محذوف'};
 const RANK={conflict:0,flag:1,new:2,newtable:2,edit:3,deleted:4,table:5};
 const rank=it=>it.chg==='num'?9:it.chg==='std'?8:(RANK[it.kind]??6);
-try{const o=localStorage.getItem('tg_ord');if(o)document.getElementById('ord').value=o}catch(e){}
+fetch('/prefs').then(r=>r.json()).then(p=>{if(p.ord&&p.ord!==document.getElementById('ord').value){document.getElementById('ord').value=p.ord;if(typeof build==='function'&&LIST.length){POS=0;LIST=[];build()}}}).catch(()=>{});
 const grp=k=>({new:'new',newtable:'new',edit:'edit',table:'edit',conflict:'note',flag:'note',deleted:'deleted'}[k]);
 async function load(){D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();$('ttl').textContent='مراجعة — '+D.title;build(true)}
 function build(first){const f=$('flt').value,cur=LIST[POS];
@@ -77,7 +77,7 @@ async function ok(){const it=LIST[POS];if(!it)return;D.done[it.id]=true;
   fetch('/rv/mark',{method:'POST',body:JSON.stringify({f:F,id:it.id,done:true})});
   if($('flt').value==='todo'){LIST.splice(POS,1);if(POS>=LIST.length)POS=Math.max(0,LIST.length-1);show()}else go(1)}
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);$('ok').onclick=ok;$('flt').onchange=()=>build();
-$('ord').onchange=()=>{try{localStorage.setItem('tg_ord',$('ord').value)}catch(e){}POS=0;LIST=[];build()};
+$('ord').onchange=()=>{fetch('/prefs',{method:'POST',body:JSON.stringify({ord:$('ord').value})});POS=0;LIST=[];build()};
 $('chk').onclick=async()=>{const old=document.getElementById('chkbox');if(old)old.remove();
   const d=document.createElement('div');d.id='chkbox';
   d.style.cssText='position:fixed;inset:60px 16px auto auto;width:min(560px,92vw);max-height:78vh;overflow:auto;background:var(--card);color:var(--fg);border:2px solid var(--ac);border-radius:14px;padding:14px;box-shadow:0 6px 24px #0004;z-index:9;direction:rtl';
