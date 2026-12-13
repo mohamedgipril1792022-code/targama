@@ -86,10 +86,24 @@ def _norm(t):
     return ' '.join((t or '').split())
 
 
-def phrase_apply(path, item, new_text):
+NUM = re.compile(r'[\d٠-٩][\d٠-٩,٬.]*')
+
+
+def same_numbers(phrase, plain):
+    """the phrase's numbers / dates replaced, in order, by the item's (when both have the same count)"""
+    a, b = NUM.findall(phrase), NUM.findall(plain)
+    if a and len(a) == len(b):
+        it = iter(b)
+        return NUM.sub(lambda m: next(it), phrase)
+    return phrase
+
+
+def phrase_apply(path, item, new_text, keep_numbers=False):
     """put new_text in place of the item's paragraph -> new html of the item"""
     from .engine import _runs_html
     plain = _norm(H.unescape(TAG.sub('', item.get('html', ''))))
+    if keep_numbers:
+        new_text = same_numbers(new_text, plain)
     if not plain or item.get('kind') in ('table', 'newtable'):
         raise RuntimeError('البند ده جدول، الصياغة بتتحط مكان فقرة بس.')
     E = Editor(path)
