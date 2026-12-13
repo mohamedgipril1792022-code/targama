@@ -44,7 +44,7 @@ details{margin-top:10px;color:var(--mut)}details .ar{color:var(--fg);font-size:1
 <button id="thdr" style="padding:5px 10px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer" title="لو قائمتين أو أكتر بقوا بنفس الهيدر (فاصل سكشن اتمسح وانت بتعدّل): بيرجّع لكل قائمة هيدرها، ويرجّع حقول أرقام الصفحات اللي اتكتبت بإيدك">صلّح الهيدرز</button></header>
 <div class="bar"><i id="pb"></i></div>
 <main><section id="side"><div id="card"></div>
-<div id="nav"><button id="prev">→ السابق</button><button id="ok" class="main">✓ تمام والتالي</button><button id="next">التالي ←</button><button id="copy">نسخ النص للبحث في Word</button><button id="adddict">أضف كلمة للقاموس</button></div>
+<div id="nav"><button id="prev">→ السابق</button><button id="ok" class="main">✓ تمام والتالي</button><button id="next">التالي ←</button><button id="copy">نسخ النص للبحث في Word</button><button id="adddict">أضف كلمة للقاموس</button><button id="addph" title="يحفظ البند (أو الجزء اللي حددته) كصياغة معتمدة بعد ما تعدّلها">احفظ كصياغة معتمدة</button></div>
 <div class="hint">اختصارات: Enter = تمام والتالي · السهم الشمال = التالي · السهم اليمين = السابق · <span id="copied"></span></div></section>
 <section id="pdfwrap"><iframe id="pdf" title="PDF"></iframe><div id="nopage">البند ده مالوش صفحة مقابلة في الـPDF.</div></section></main>
 <script>
@@ -99,7 +99,7 @@ $('copy').onclick=async()=>{const it=LIST[POS];if(!it)return;const t=document.cr
   let s=(t.textContent||'').replace(/\s+/g,' ').trim();s=s.split(' ').slice(0,8).join(' ');
   try{await navigator.clipboard.writeText(s);$('copied').textContent='اتنسخ: الصقه في بحث Word (Ctrl+F)'}catch(e){$('copied').textContent='النسخ مش متاح'}
   setTimeout(()=>$('copied').textContent='',4000)};
-document.addEventListener('keydown',e=>{if(e.target.tagName==='SELECT')return;if(e.key==='Enter'){e.preventDefault();ok()}else if(e.key==='ArrowLeft')go(1);else if(e.key==='ArrowRight')go(-1)});
+document.addEventListener('keydown',e=>{if(['SELECT','TEXTAREA','INPUT'].includes(e.target.tagName))return;if(e.key==='Enter'){e.preventDefault();ok()}else if(e.key==='ArrowLeft')go(1);else if(e.key==='ArrowRight')go(-1)});
 $('fin').onclick=async()=>{const left=D.items.length-Object.values(D.done).filter(Boolean).length;
   if(!confirm((left?'لسه فيه '+left+' بند ما اتراجعش.\n':'')+'احفظ أي تعديلات عملتها في ملف الورد الأول.\nأعمل نسخة التسليم النهائي (من غير ألوان ولا ملاحظات)؟'))return;
   $('copied').textContent='جاري عمل الملف النهائي...';
@@ -121,6 +121,18 @@ $('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
   const r=prompt('الصح بدل «'+w.trim()+'»:','');if(!r||!r.trim())return;
   const j=await (await fetch('/dict/add',{method:'POST',body:JSON.stringify({wrong:w,right:r})})).json();
   $('copied').textContent=j.ok?'✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية':'✗ '+j.error;setTimeout(()=>$('copied').textContent='',5000)};
+$('addph').onclick=()=>{const sel=(window.getSelection()+'').trim(),it=LIST[POS];
+  const tx=sel||(it?(new DOMParser().parseFromString(it.html||'','text/html').body.textContent||'').replace(/\s+/g,' ').trim():'');
+  const old=document.getElementById('phbox');if(old)old.remove();
+  const d=document.createElement('div');d.id='phbox';
+  d.style.cssText='position:fixed;inset:auto 16px 16px auto;width:min(620px,94vw);background:var(--card);color:var(--fg);border:2px solid var(--ac);border-radius:14px;padding:14px;box-shadow:0 6px 24px #0004;z-index:9;direction:rtl';
+  d.innerHTML='<b>احفظ كصياغة معتمدة</b><p style="margin:.3em 0 .5em;font-size:.9rem">عدّل النص للصياغة اللي انت عايزها (لو عدّلته في Word، الصق نسختك هنا). Claude هيكتب بيها في التقارير الجاية لما المعنى يبقى نفسه.</p><textarea rows="6" style="width:100%;box-sizing:border-box;direction:rtl;font:inherit;padding:.5em;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)"></textarea><div style="margin-top:.5em"><button type="button" data-a="s" style="padding:5px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer">حفظ</button> <button type="button" data-a="x" style="padding:5px 14px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer">إلغاء</button> <span class="m"></span></div>';
+  document.body.appendChild(d);const ta=d.querySelector('textarea');ta.value=tx;ta.focus();
+  d.querySelector('[data-a=x]').onclick=()=>d.remove();
+  d.querySelector('[data-a=s]').onclick=async()=>{const t=ta.value.trim(),m=d.querySelector('.m');if(t.split(/\s+/).length<3){m.textContent='اكتب ٣ كلمات على الأقل';return}
+    let r;try{r=await (await fetch('/phrases/add',{method:'POST',body:JSON.stringify({text:t})})).json()}catch(e){r={ok:false}}
+    if(!r.ok){m.textContent='✗ ما اتحفظتش، جرّب تاني';return}
+    d.remove();$('copied').textContent=r.added?'✓ اتحفظت كصياغة معتمدة (عندك '+r.n+')':'الصياغة دي محفوظة قبل كده';setTimeout(()=>$('copied').textContent='',5000)}};
 async function tat(mode){
   const msg=mode==='hdr'?'ترجّع لكل قائمة هيدرها المنفصل، وترجّع حقول أرقام الصفحات اللي اتكتبت بإيدك؟ (تعديلاتك في النص مش هتتلمس)':mode==='pages'?'تحدّث أرقام الصفحات في الفهرس وتحت القوائم المالية حسب الصفحات دلوقتي؟':mode==='add'?'تضيف عناوين (تتمة) أول كل صفحة بيكمل فيها موضوع؟\n(القديمة بتتشال الأول وتتحط من جديد حسب الصفحات دلوقتي)':'تشيل كل عناوين (تتمة) من كل الصفحات نهائياً؟';
   if(!confirm(msg+'\n\nاحفظ ملف الورد واقفله الأول. نسخة قبل التعديل بتتحفظ في الفولدر المخفي .targama'))return;
