@@ -200,7 +200,7 @@ def header_currency(d):
                 tcs = tr.findall(qn('w:tc'))
                 if len(tcs) < 2:
                     continue
-                date = next((tc for tc in tcs if re.search(r'كما\s*في|عن\s*السنة', _txt(tc))), None)
+                date = next((tc for tc in tcs if re.search(r'كما\s*في|عن\s*ال(?:سنة|فترة)|لل(?:سنة|فترة)\s*المنتهية', _txt(tc))), None)
                 if date is None:
                     continue
                 others = [tc for tc in tcs if tc is not date]
@@ -228,6 +228,23 @@ def header_currency(d):
                                 t = r.makeelement(qn('w:t'), {}); t.text = '(بالريال القطري)'
                                 r.append(t); p.append(r)
                                 has_cur_other = empty
+                if has_cur_other is None and not CUR.search(dt) and not CUR.search(_txt(el)) \
+                        and not re.search(r'إ?ا?يضاحات\s*حول', _txt(el)) \
+                        and re.search(r'(?<![\u0621-\u064A])بيان(?![\u0621-\u064A])', ' '.join(x.text or '' for x in el.iter(qn('w:t'))).replace('\u0640', '')):
+                    # a statement header with no currency at all (نسخة ٤٩): add «(بالريال القطري)» in the empty left cell
+                    empty = next((tc for tc in reversed(others) if not _txt(tc).strip()), None)
+                    p = empty.find(qn('w:p')) if empty is not None else None
+                    if p is not None:
+                        src_r = next((r for r in date.iter(qn('w:r')) if r.find(qn('w:rPr')) is not None), None)
+                        for r in list(p.findall(qn('w:r'))):
+                            p.remove(r)
+                        r = copy.deepcopy(src_r) if src_r is not None else p.makeelement(qn('w:r'), {})
+                        for ch in list(r):
+                            if ch.tag != qn('w:rPr'):
+                                r.remove(ch)
+                        t = r.makeelement(qn('w:t'), {}); t.text = '(بالريال القطري)'
+                        r.append(t); p.append(r)
+                        changed = True
                 if has_cur_other is not None:
                     for p in has_cur_other.findall(qn('w:p')):
                         t = _txt(p)

@@ -120,8 +120,17 @@ $('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
   const w=prompt('الكلمة الغلط (حدّدها بالماوس قبل ما تدوس، أو اكتبها):',sel);if(!w||!w.trim())return;
   const r=prompt('الصح بدل «'+w.trim()+'»:','');if(!r||!r.trim())return;
   const j=await (await fetch('/dict/add',{method:'POST',body:JSON.stringify({wrong:w,right:r})})).json();
-  $('copied').textContent=j.ok?'✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية':'✗ '+j.error;setTimeout(()=>$('copied').textContent='',5000)};
-$('addph').onclick=()=>{const sel=(window.getSelection()+'').trim(),it=LIST[POS];
+  if(!j.ok){msg('✗ '+j.error);return}
+  const L=async a=>{try{return await (await fetch('/rv/dictlive',{method:'POST',body:JSON.stringify({f:F,wrong:w,right:r,apply:a})})).json()}catch(e){return {ok:false,error:'الاتصال اتقطع'}}};
+  const c=await L(false);
+  if(!c.ok||!c.count){msg('✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية'+(c.ok?' (مش موجودة في التقرير ده)':''));return}
+  if(!confirm('✓ اتضافت للقاموس.\n\nلقيت «'+w.trim()+'» في '+c.count+' مكان في التقرير ده. أغيّرهم لـ«'+r.trim()+'» في ملف الورد دلوقتي؟\n(لازم يكون محفوظ ومقفول في Word. نسخة من قبل التعديل بتتحفظ في .targama)')){msg('✓ اتضافت للقاموس للتقارير الجاية. التقرير ده ما اتغيرش.');return}
+  const a=await L(true);
+  if(!a.ok){msg('✗ '+a.error+' (الكلمة اتضافت للقاموس، بس التقرير ده ما اتغيرش)',9000);return}
+  D.items.forEach(x=>{const h=a.items_html[String(x.id)];if(h!=null)x.html=h});show();
+  msg('✓ اتغيّرت في '+a.count+' مكان في ملف الورد (متعلّمة بالأصفر)، واتضافت للقاموس.',7000)};
+function msg(t,ms){$('copied').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('copied').textContent='',ms||5000)}
+$('addph').onclick=()=>{const sel=(window.getSelection()+'').trim(),it=LIST[POS],whole=!sel;
   const tx=sel||(it?(new DOMParser().parseFromString(it.html||'','text/html').body.textContent||'').replace(/\s+/g,' ').trim():'');
   const old=document.getElementById('phbox');if(old)old.remove();
   const d=document.createElement('div');d.id='phbox';
@@ -132,7 +141,12 @@ $('addph').onclick=()=>{const sel=(window.getSelection()+'').trim(),it=LIST[POS]
   d.querySelector('[data-a=s]').onclick=async()=>{const t=ta.value.trim(),m=d.querySelector('.m');if(t.split(/\s+/).length<3){m.textContent='اكتب ٣ كلمات على الأقل';return}
     let r;try{r=await (await fetch('/phrases/add',{method:'POST',body:JSON.stringify({text:t})})).json()}catch(e){r={ok:false}}
     if(!r.ok){m.textContent='✗ ما اتحفظتش، جرّب تاني';return}
-    d.remove();$('copied').textContent=r.added?'✓ اتحفظت كصياغة معتمدة (عندك '+r.n+')':'الصياغة دي محفوظة قبل كده';setTimeout(()=>$('copied').textContent='',5000)}};
+    d.remove();const head=r.added?'✓ اتحفظت كصياغة معتمدة (عندك '+r.n+')':'الصياغة دي محفوظة قبل كده';
+    if(!whole||!it||/table/.test(it.kind)){msg(head);return}
+    if(!confirm(head+'.\n\nأحطها مكان البند ده في ملف الورد كمان؟\n(لازم يكون محفوظ ومقفول في Word. نسخة من قبل التعديل بتتحفظ في .targama)')){msg(head);return}
+    let a;try{a=await (await fetch('/rv/phraselive',{method:'POST',body:JSON.stringify({f:F,id:it.id,text:t})})).json()}catch(e){a={ok:false,error:'الاتصال اتقطع'}}
+    if(!a.ok){msg('✗ '+a.error,9000);return}
+    it.html=a.html;show();msg('✓ اتحطت مكان البند في ملف الورد (التغيير متعلّم بالأصفر).',7000)}};
 async function tat(mode){
   const msg=mode==='hdr'?'ترجّع لكل قائمة هيدرها المنفصل، وترجّع حقول أرقام الصفحات اللي اتكتبت بإيدك؟ (تعديلاتك في النص مش هتتلمس)':mode==='pages'?'تحدّث أرقام الصفحات في الفهرس وتحت القوائم المالية حسب الصفحات دلوقتي؟':mode==='add'?'تضيف عناوين (تتمة) أول كل صفحة بيكمل فيها موضوع؟\n(القديمة بتتشال الأول وتتحط من جديد حسب الصفحات دلوقتي)':'تشيل كل عناوين (تتمة) من كل الصفحات نهائياً؟';
   if(!confirm(msg+'\n\nاحفظ ملف الورد واقفله الأول. نسخة قبل التعديل بتتحفظ في الفولدر المخفي .targama'))return;
