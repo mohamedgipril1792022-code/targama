@@ -66,8 +66,10 @@ function show(){stats();const it=LIST[POS];
   if(!it){$('card').innerHTML='<p style="font-size:1.1rem">'+(D.items.length&&Object.keys(D.done).length>=D.items.length?'✓ خلصت مراجعة كل البنود.':'مفيش بنود هنا.')+'</p>';return}
   let h='<div class="meta"><span class="badge b-'+it.kind+'">'+KIND[it.kind]+'</span>'+(it.chg==='num'?'<span class="badge" title="الكلام زي القالب، الأرقام بس اللي اتغيرت">أرقام بس</span>':it.chg==='std'?'<span class="badge" title="النص ده موجود في تقرير معتمد قبل كده">صياغة معتمدة</span>':'')+(it.title?'<span class="sec">'+esc(it.title)+'</span>':'')+(it.page?'<span class="sec">· '+(it.src==='cr'?'السجل':'التقرير')+' ص '+it.page+'</span>':'')+(D.done[it.id]?'<span class="done-tag">✓ اتراجع</span>':'')+'</div>';
   h+='<div class="ar">'+it.html+'</div>';
+  if(it.phr)h+='<div style="margin:.5em 0;padding:.5em .7em;border:1px dashed var(--ac);border-radius:8px"><b>صياغتك المعتمدة الأقرب ('+it.phr_sim+'٪):</b><div style="margin:.3em 0">'+esc(it.phr)+'</div><button type="button" id="phcp" style="padding:2px 10px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">نسخ صياغتي</button> <small>(الصقها في Word مكان البند، وراجع الأرقام)</small></div>';
   if(it.before)h+='<details><summary>النص في القالب قبل التعديل</summary><div class="ar">'+esc(it.before)+'</div></details>';
   $('card').innerHTML=h;$('card').scrollTop=0;
+  const pc=document.getElementById('phcp');if(pc)pc.onclick=async()=>{try{await navigator.clipboard.writeText(it.phr);pc.textContent='✓ اتنسخت'}catch(e){pc.textContent='النسخ مش متاح'}};
   if(it.page){$('nopage').style.display='none';const src=it.src==='cr'?'cr':'pdf';
     if(src!==CUR_SRC||it.page!==CUR_PAGE){$('pdf').src='/rv/pdf?f='+encodeURIComponent(F)+'&src='+src+'&p='+it.page+'#page='+it.page+'&view=FitH';CUR_SRC=src;CUR_PAGE=it.page}}
   else $('nopage').style.display='flex'}

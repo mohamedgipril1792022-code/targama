@@ -652,8 +652,17 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                 units, tmp = [], None
                 D.tm_plan, D.tm_known = {}, {}
                 log('تنبيه: ذاكرة الترجمة ما اشتغلتش في التقرير ده (%s)، هيتبعت كله زي الأول.' % ex)
+        phrases_block = ''
+        try:
+            from . import phrases
+            phrases_block = phrases.for_prompt([E.text(el) for el in E.P.values() if el.getparent() is not None])
+            if phrases_block:
+                log('صياغاتك المعتمدة: %d صياغة اتبعتت مع التقرير.' % phrases_block.count('\n- '))
+        except Exception as ex:
+            log('تنبيه: الصياغات المعتمدة ما اتبعتتش (%s).' % ex)
         system = [{'type': 'text', 'text': RULES + (tm.RULE if units else '') + '\nقاموس المصطلحات (إنجليزي ← العربي الصحيح):\n' + json.dumps(terms_en, ensure_ascii=False)
                    + '\nكلمات لا تُستخدم أبداً في الترجمة، واستخدم بدلها الكلمة الصحيحة (الغلط ← الصح):\n' + json.dumps(terms_avoid, ensure_ascii=False)
+                   + phrases_block
                    + '\n\nعناصر التنسيق المتاحة للنسخ (donors):\n' + json.dumps(donors, ensure_ascii=False)}]
         ctx = [pdf_block, cr_block]
 

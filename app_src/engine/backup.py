@@ -11,7 +11,7 @@ import shutil
 import zipfile
 
 BASE = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
-FILES = ('dictionary.json', 'memory.json', 'tm.json')
+FILES = ('dictionary.json', 'memory.json', 'tm.json', 'phrases.json')
 DIRS = ('templates', 'library')
 AUTO = os.path.join(BASE, 'backups')
 KEEP = 8
@@ -39,7 +39,7 @@ def summary():
     lib = memory._load(os.path.join(BASE, 'library', 'index.json'), {})
     from . import tm
     return {'dict': len(dictionary.load()), 'wording': memory.wording_count(), 'templates': len(tpl), 'library': len(lib),
-            'tm': tm.count()}
+            'tm': tm.count(), 'phrases': __import__('engine.phrases', fromlist=['x']).count()}
 
 
 def make():

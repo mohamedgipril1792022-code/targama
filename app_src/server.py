@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٤٦', '١٣-١٢-٢٠٢٦'), ('٤٥', '١٢-١٢-٢٠٢٦'), ('٤٤', '١٢-١٢-٢٠٢٦'), ('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٤٧', '١٣-١٢-٢٠٢٦'), ('٤٦', '١٣-١٢-٢٠٢٦'), ('٤٥', '١٢-١٢-٢٠٢٦'), ('٤٤', '١٢-١٢-٢٠٢٦'), ('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -120,8 +120,9 @@ TAG = re.compile(r'<[^>]+>')
 def rank_items(r):
     """for «ترتيب حسب الأهم»: per item 'chg' = 'num' (only numbers changed from the template), 'std' (the text is
     already approved wording from the library / an approved final) or '' (real change)"""
-    from engine import library
+    from engine import library, phrases
     std = library.standard()
+    ph = phrases.count()
     import html as _h
     for it in r.get('items', []):
         t = ' '.join(_h.unescape(TAG.sub(' ', it.get('html') or '')).split())
@@ -134,6 +135,10 @@ def rank_items(r):
         elif k and len(k.split()) >= 4 and std.get(k):
             chg = 'std'
         it['chg'] = chg
+        if ph and it.get('kind') in ('edit', 'new') and chg != 'std':
+            n = phrases.nearest(t)
+            if n:
+                it['phr'], it['phr_sim'] = n
 
 
 def make_final(d):
@@ -381,6 +386,12 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 <div class="s" id="lrnmsg" style="margin:.4em 0 0;font-size:.9rem"></div>
 <div class="s" id="bkd" style="margin:.5em 0 0;font-size:.9rem"></div>
 <div class="row" style="margin-top:.3em"><button class="sec" type="button" id="bkpick" style="margin:0" title="كل يوم البرنامج بيحط نسخة في الفولدر ده لوحده (آخر ٣٠ يوم)">📁 فولدر النسخة اليومية</button><button class="sec" type="button" id="bkoff" style="margin:0" hidden>وقّف النسخة في الفولدر</button></div>
+<details style="margin-top:.6em" id="phd"><summary style="cursor:pointer;font-weight:600">صياغاتي المعتمدة (عربي بس) <span id="phn"></span></summary>
+<p class="s" style="margin:.4em 0;font-size:.9rem">اكتب أو الزق فقرات بالصياغة اللي بتحبها. فقرة واحدة، أو كذا فقرة بينهم سطر فاضي. Claude بياخدها وهو بيترجم: لو الإنجليزي معناه نفس المعنى بيكتبه بصياغتك ويغيّر الأرقام والتواريخ بس. وفي المراجعة، لو بند قريب من صياغة منهم ومش زيها، بتظهرلك جنبه تنسخها.</p>
+<textarea id="phin" rows="4" style="width:100%;box-sizing:border-box;direction:rtl;font:inherit;padding:.5em;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)" placeholder="الصق الصياغة هنا..."></textarea>
+<button type="button" id="phadd" style="margin:.4em 0">حفظ الصياغات</button>
+<input id="phq" placeholder="دوّر في صياغاتك..." style="width:100%;box-sizing:border-box;margin:.3em 0;padding:.4em;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)">
+<div id="phlist" style="font-size:.92rem;max-height:50vh;overflow:auto"></div></details>
 <details style="margin-top:.6em"><summary style="cursor:pointer;font-weight:600">مكتبة المعتمدات <span id="libn"></span></summary>
 <p class="s" style="margin:.4em 0;font-size:.9rem">ارفع تقاريرك العربي المعتمدة القديمة (ورد). كل تقرير بيبقى قالب شركته للسنة الجاية حتى لو اسمها في السجل مكتوب مختلف شوية، وصياغته بتتحسب «صياغة معتمدة» في ترتيب المراجعة. تقدر تختار ملفات كتير مرة واحدة.</p>
 <label class="dl" style="text-align:center;cursor:pointer">+ أضف تقارير معتمدة<input type="file" id="libadd" accept=".doc,.docx" multiple hidden></label>
@@ -432,8 +443,20 @@ function loadRv(){fetch('/rv/list').then(r=>r.json()).then(L=>{
     const r=await (await fetch('/rv/del',{method:'POST',body:JSON.stringify({f})})).json();
     if(r.ok){RVKEY='';loadRv()}else alert(r.error)});});}
 loadRv();
+let PH=[];
+async function phLoad(){try{PH=(await (await fetch('/phrases')).json()).items}catch(e){PH=[]}$('phn').textContent='('+PH.length+')';phShow()}
+function phShow(){const q=$('phq').value.trim();const L=PH.filter(x=>!q||x.ar.includes(q)).slice().reverse();
+  $('phlist').innerHTML=L.slice(0,200).map(x=>'<div style="border-top:1px solid var(--bd);padding:.4em 0" data-pid="'+esc(x.id)+'"><div class="ptx" style="white-space:pre-wrap">'+esc(x.ar)+'</div><div style="margin-top:.2em"><button type="button" class="sec" data-a="e" style="padding:2px 10px;margin:0">تعديل</button> <button type="button" class="sec" data-a="d" style="padding:2px 10px;margin:0;color:#b00">✕ مسح</button> <small class="s">'+esc(x.date||'')+'</small></div></div>').join('')+(L.length>200?'<p class="s">فيه '+(L.length-200)+' كمان، دوّر عشان تلاقي اللي عايزه.</p>':'');
+  $('phlist').querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const box=b.closest('[data-pid]'),id=box.dataset.pid,x=PH.find(y=>y.id===id);
+    if(b.dataset.a==='d'){if(!confirm('أمسح الصياغة دي؟'))return;await fetch('/phrases/edit',{method:'POST',body:JSON.stringify({id,text:''})});return phLoad()}
+    if(b.textContent==='حفظ'){await fetch('/phrases/edit',{method:'POST',body:JSON.stringify({id,text:box.querySelector('textarea').value})});return phLoad()}
+    box.querySelector('.ptx').innerHTML='<textarea rows="4" style="width:100%;box-sizing:border-box;direction:rtl;font:inherit">'+esc(x.ar)+'</textarea>';b.textContent='حفظ'})}
+$('phq').oninput=phShow;
+$('phadd').onclick=async()=>{const t=$('phin').value;if(!t.trim())return;let r;try{r=await (await fetch('/phrases/add',{method:'POST',body:JSON.stringify({text:t})})).json()}catch(e){r={ok:false}}
+  if(r.ok){$('phin').value='';$('lrnmsg').textContent='✓ اتحفظ '+r.added+' صياغة'+(r.added?'':' (كانت محفوظة قبل كده أو أقصر من ٣ كلمات)')+'. عندك دلوقتي '+r.n+'.'}else $('lrnmsg').textContent='✗ ما اتحفظش، جرّب تاني.';phLoad();learned()};
+phLoad();
 async function learned(){try{const L=await (await fetch('/learned')).json();
-  $('lrn').textContent='القاموس: '+L.dict+' كلمة · صياغاتك: '+L.wording+' · ذاكرة الترجمة: '+(L.tm||0)+' فقرة · قوالب شركات: '+L.templates+' · مكتبة المعتمدات: '+L.library+(L.last_auto?' · آخر نسخة احتياطية تلقائية على الجهاز: '+L.last_auto:'');
+  $('lrn').textContent='القاموس: '+L.dict+' كلمة · صياغاتك: '+L.wording+' · ذاكرة الترجمة: '+(L.tm||0)+' فقرة · صياغاتي: '+(L.phrases||0)+' · قوالب شركات: '+L.templates+' · مكتبة المعتمدات: '+L.library+(L.last_auto?' · آخر نسخة احتياطية تلقائية على الجهاز: '+L.last_auto:'');
   $('libn').textContent='('+L.lib.length+')';
   const B=L.bk||{};$('bkoff').hidden=!B.dir;
   $('bkd').innerHTML=B.dir?('النسخة اليومية التلقائية بتتحفظ كمان في: <b>'+esc(B.dir)+'</b>'+(B.dir_ok?(B.last_dir?' — آخر نسخة: '+esc(B.last_dir):''):' — <b style="color:#b00">الفولدر مش موجود دلوقتي</b> (لو فلاشة، دخّلها والنسخة هتتحط لوحدها)'))
@@ -950,6 +973,9 @@ class Handler(BaseHTTPRequestHandler):
                                         bk=backup.status(backup_dir())))
         if u.path == '/prefs':
             return self._send(200, load_cfg().get('ui', {}))
+        if u.path == '/phrases':
+            from engine import phrases
+            return self._send(200, {'items': phrases.load()})
         if u.path == '/backup/pick':                           # Windows folder dialog
             ps = ("Add-Type -AssemblyName System.Windows.Forms;$f=New-Object System.Windows.Forms.FolderBrowserDialog;"
                   "$f.Description='اختار الفولدر اللي النسخة الاحتياطية اليومية تتحفظ فيه (فلاشة، OneDrive، D:)';"
@@ -1117,6 +1143,12 @@ class Handler(BaseHTTPRequestHandler):
                     ui[k] = v
             save_cfg(c)
             return self._send(200, {'ok': True})
+        if u.path in ('/phrases/add', '/phrases/edit'):
+            from engine import phrases
+            q = self._json()
+            if u.path == '/phrases/add':
+                return self._send(200, {'ok': True, 'added': phrases.add(str(q.get('text', ''))[:200000]), 'n': phrases.count()})
+            return self._send(200, {'ok': True, 'n': phrases.edit(str(q.get('id', '')), str(q.get('text', ''))[:20000])})
         if u.path == '/lib/del':
             from engine import library
             return self._send(200, {'ok': True, 'n': library.remove(str(self._json().get('id', '')))})
