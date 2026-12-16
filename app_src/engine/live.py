@@ -39,21 +39,66 @@ def _wordcount(old, new):
     return 1
 
 
+STRUCT = re.compile(r'(<(?!/?mark\b)[^>]+>)')          # table / row / cell / line-break tags
+MARK = re.compile(r'<mark class="(\w+)">|</mark>')
+
+
+def _chunk_apply(chunk, fn):
+    """one line of an item (text with <mark>s): fn runs on the WHOLE line, so a dictionary phrase that crosses a
+    highlighted word («المنتهية <mark>خلال</mark> 31 ديسمبر») still matches (نسخة ٥٢: before, each piece between
+    tags was tried alone and the screen never changed). Words that stay keep their colour; changed words get yellow."""
+    chars, cls, pos = [], None, 0
+    for m in MARK.finditer(chunk):
+        for c in H.unescape(chunk[pos:m.start()]):
+            chars.append((c, cls))
+        cls = m.group(1) if m.group(0) != '</mark>' else None
+        pos = m.end()
+    for c in H.unescape(chunk[pos:]):
+        chars.append((c, cls))
+    old = ''.join(c for c, _ in chars)
+    new = fn(old)
+    if new == old:
+        return chunk, 0
+    words, cur, wcls = [], '', None             # old words with their colour (a word is coloured if any letter is)
+    for c, k in chars + [(' ', None)]:
+        if c == ' ':
+            if cur:
+                words.append((cur, wcls))
+            cur, wcls = '', None
+        else:
+            cur += c; wcls = wcls or k
+    ow, nw = [w for w, _ in words], new.split()
+    out = []
+    for op, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ow, nw, autojunk=False).get_opcodes():
+        if op == 'equal':
+            out += words[i1:i2]
+        else:
+            out += [(w, 'y') for w in nw[j1:j2]]
+    html, k0, buf = [], None, []
+
+    def flush():
+        if buf:
+            t = H.escape(' '.join(buf))
+            html.append('<mark class="%s">%s</mark>' % (k0, t) if k0 else t)
+    for w, k in out:
+        if k != k0:
+            flush(); buf.clear()
+            if html:
+                html.append(' ')
+            k0 = k
+        buf.append(w)
+    flush()
+    return ''.join(html), 1
+
+
 def _html_apply(h, fn):
     """apply fn to the text of an item's html; words that change get <mark class="y">"""
     out, changed = [], 0
-    for part in TAG.split(h or ''):
-        if not part or part.startswith('<'):
+    for part in STRUCT.split(h or ''):
+        if not part or STRUCT.fullmatch(part):
             out.append(part); continue
-        old = H.unescape(part); new = fn(old)
-        if new == old:
-            out.append(part); continue
-        changed += 1
-        ow, nw = old.split(' '), new.split(' ')
-        if len(ow) == len(nw):
-            out.append(' '.join(H.escape(b) if a == b else '<mark class="y">%s</mark>' % H.escape(b) for a, b in zip(ow, nw)))
-        else:
-            out.append('<mark class="y">%s</mark>' % H.escape(new))
+        nh, c = _chunk_apply(part, fn)
+        out.append(nh); changed += c
     return ''.join(out), changed
 
 
@@ -85,6 +130,23 @@ def dict_apply(path, wrong, right, items, apply):
         E.apply_dictionary(m.apply)
         _save(E, path)
     return {'count': n, 'items': ni}
+
+
+def items_apply(r, rules):
+    """نسخة ٥٢: the dictionary rules on the review screen's items only (when Word has the file open, the screen
+    still changes at once; the Word file gets them when it is closed). -> items changed"""
+    m = dictionary.Matcher(rules)
+
+    def fn(t):
+        t2 = dictionary.letters(t)
+        nt = m.apply(t2)
+        return nt if nt != t2 else t
+    n = 0
+    for it in r.get('items', []):
+        h, c = _html_apply(it.get('html', ''), fn)
+        if c:
+            it['html'] = h; n += 1
+    return n
 
 
 def _norm(t):

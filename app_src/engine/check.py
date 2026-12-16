@@ -174,4 +174,18 @@ def check(path, orig_path=None):
 
     order = {'err': 0, 'warn': 1}
     out.sort(key=lambda x: order[x['lvl']])
+    # نسخة ٥٢: a wrong word or phrase from his dictionary still in the report (read only, nothing is changed)
+    try:
+        from . import dictionary
+        ents = [e for e in dictionary.load() if e.get('wrong') and e['wrong'] != e['right']]
+        rules = [(e, dictionary.Matcher([e])) for e in ents]
+        for p, t in _paras(d):
+            t2 = dictionary.letters(t)
+            intab = any(x.tag == qn('w:tbl') for x in p.iterancestors())
+            for e, m in rules:
+                if m.apply(t2, intab) != t2:
+                    add('err', 'كلمة من القاموس', '«%s» لسه موجودة، والقاموس بيقول «%s». افتح المراجعة والورد مقفول وهتتغير لوحدها.'
+                        % (e['wrong'], e['right']), _short(t))
+    except Exception as ex:
+        add('warn', 'فحص القاموس', 'ما قدرتش أفحص كلمات القاموس (%s).' % ex)
     return out

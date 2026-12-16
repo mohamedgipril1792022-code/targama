@@ -55,14 +55,17 @@ const RANK={conflict:0,flag:1,new:2,newtable:2,edit:3,deleted:4,table:5};
 const rank=it=>it.chg==='num'?9:it.chg==='std'?8:(RANK[it.kind]??6);
 fetch('/prefs').then(r=>r.json()).then(p=>{if(p.ord&&p.ord!==document.getElementById('ord').value){document.getElementById('ord').value=p.ord;if(typeof build==='function'&&LIST.length){POS=0;LIST=[];build()}}}).catch(()=>{});
 const grp=k=>({new:'new',newtable:'new',edit:'edit',table:'edit',conflict:'note',flag:'note',deleted:'deleted'}[k]);
+// نسخة ٥٢: a word added in the dictionary page (another tab) shows here as soon as you come back to this tab
+let afT=0;const afBack=()=>{if(document.visibilityState==='visible'&&D&&Date.now()-afT>2500){afT=Date.now();autofix()}};
+window.addEventListener('focus',afBack);document.addEventListener('visibilitychange',afBack);
 async function load(){D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();$('ttl').textContent='مراجعة — '+D.title;build(true);autofix()}
 async function autofix(){let a;try{a=await (await fetch('/rv/autofix',{method:'POST',body:JSON.stringify({f:F})})).json()}catch(e){return}
   const old=document.getElementById('afbox');if(old)old.remove();
   if(!a.ok||(!a.dict&&!a.phrases))return;
   const what=[a.dict?a.dict+' كلمة من القاموس':'',a.phrases?a.phrases+' فقرة بصياغتك المعتمدة':''].filter(Boolean).join(' و');
-  if(a.locked){const b=document.createElement('div');b.id='afbox';
+  if(a.locked){D.items.forEach(x=>{const h=(a.items||{})[String(x.id)];if(h)x.html=h.html});show();const b=document.createElement('div');b.id='afbox';
     b.style.cssText='padding:8px 14px;background:var(--y);border-bottom:1px solid var(--bd);display:flex;gap:10px;align-items:center;flex-wrap:wrap';
-    b.innerHTML='<span>فيه '+what+' لسه ما اتحطتش في ملف الورد، لأنه مفتوح في Word. احفظه واقفله، ودوس:</span><button type="button" style="padding:4px 14px;border:0;border-radius:8px;background:var(--ac);color:var(--acf);font-weight:600;cursor:pointer">حطّهم دلوقتي</button>';
+    b.innerHTML='<span>'+(a.dict?'كلمات القاموس اتغيرت قدامك هنا. ':'')+'فيه '+what+' لسه ما اتحطتش في ملف الورد، لأنه مفتوح في Word. احفظه واقفله، ودوس:</span><button type="button" style="padding:4px 14px;border:0;border-radius:8px;background:var(--ac);color:var(--acf);font-weight:600;cursor:pointer">حطّهم دلوقتي</button>';
     document.querySelector('.bar').after(b);b.querySelector('button').onclick=autofix;return}
   D.items.forEach(x=>{const h=(a.items||{})[String(x.id)];if(h){x.html=h.html;if(h.auto_ph){x.auto_ph=true;delete x.phr}}});show();
   msg('✓ اتحط في ملف الورد لوحده: '+what+' (متعلّمين بالأصفر).',9000)}
@@ -139,6 +142,8 @@ $('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
   const c=await L(false);
   if(!c.ok||!c.count){msg('✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية'+(c.ok?' (مش موجودة في التقرير ده)':''));return}
   const a=await L(true);
+  if(a.ok&&a.locked){D.items.forEach(x=>{const h=a.items_html[String(x.id)];if(h!=null)x.html=h});show();
+    msg('✓ اتضافت للقاموس واتغيّرت قدامك هنا. ملف الورد مفتوح، فاحفظه واقفله ودوس «حطّهم دلوقتي» عشان تتغير فيه كمان.',14000);autofix();return}
   if(!a.ok){msg('✓ اتضافت للقاموس. '+a.error+' وهتتحط لوحدها أول ما تفتح المراجعة تاني والملف مقفول.',12000);return}
   D.items.forEach(x=>{const h=a.items_html[String(x.id)];if(h!=null)x.html=h});show();
   msg('✓ اتغيّرت في '+a.count+' مكان في ملف الورد (متعلّمة بالأصفر)، واتضافت للقاموس.',7000)};
