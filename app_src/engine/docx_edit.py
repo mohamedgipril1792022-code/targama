@@ -24,6 +24,7 @@ class Editor:
         self.deleted = []      # deleted paragraph first words
         self.deleted_rows = []  # deleted table rows / tables
         self.notes = []
+        self.src = {}          # نسخة ٥٤: paragraph -> [(word or '*', where it came from)] for the review tooltips
         self.warn = []
         self.default_rpr = None
         for r in self.body.iter(W('r')):
@@ -689,8 +690,9 @@ class Editor:
             n += 1
         return n
 
-    def apply_dictionary(self, fn, headers=True):
-        """fn(text) -> corrected text. Changed words only get yellow; positions are exact."""
+    def apply_dictionary(self, fn, headers=True, src=None):
+        """fn(text) -> corrected text. Changed words only get yellow; positions are exact.
+        src: where the change came from («قاموس»), kept for the review screen's tooltip"""
         n = 0
         for p in self.all_pars(headers):
             old = self.text(p)
@@ -710,6 +712,10 @@ class Editor:
                 for i in range(len(ow) - 1, -1, -1):
                     if ow[i] != nw[i]:
                         self.sub_in_par(p, ow[i], nw[i], start=offs[i]); n += 1
+                        if src:
+                            self.src.setdefault(p, []).append((nw[i], src, ow[i]))
             else:
                 self.set_par(p, new, force=True); n += 1
+                if src:
+                    self.src.setdefault(p, []).extend((w, src, '') for w in set(nw) - set(ow))
         return n

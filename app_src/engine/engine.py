@@ -126,6 +126,7 @@ def esc(t):
 
 
 def _runs_html(E, p):
+    srcs = [(x[0], x[1], x[2] if len(x) > 2 else '') for x in getattr(E, 'src', {}).get(p, [])]
     out, prev = [], None
     for r in p.iter(W('r')):
         t = ''.join(x.text or '' for x in r.findall(W('t')))
@@ -134,12 +135,24 @@ def _runs_html(E, p):
         rp = r.find(W('rPr')); h = rp.find(W('highlight')) if rp is not None else None
         col = h.get(W('val')) if h is not None else None
         col = col if col in ('yellow', 'green') else None
+        if col and srcs and t.strip():           # نسخة ٥٥: «قاموس» / «صياغتك المعتمدة» when the mouse is on it
+            hit = next((x for x in srcs if x[0] != '*' and t.strip() == x[0]), None) \
+                or next((x for x in srcs if x[0] != '*' and (x[0] in t or t.strip() in x[0])), None) \
+                or next((x for x in srcs if x[0] == '*'), None)
+            if hit:                              # the old word goes with it, for «رجّعها زي ما كانت»
+                col = col + '|' + hit[1] + '|' + (hit[2] if hit[0] != '*' and t.strip() == hit[0] else '')
         if out and prev == col:
             out[-1][0] += t
         else:
             out.append([t, col])
         prev = col
-    return ''.join(('<mark class="%s">%s</mark>' % ('g' if c == 'green' else 'y', esc(t))) if c else esc(t) for t, c in out)
+    return ''.join(_mark(c, esc(t)) if c else esc(t) for t, c in out)
+
+
+def _mark(c, body):
+    col, lab, old = (c.split('|') + ['', ''])[:3]
+    return '<mark class="%s"%s%s>%s</mark>' % ('g' if col == 'green' else 'y', ' title="%s"' % esc(lab) if lab else '',
+                                             ' data-old="%s"' % esc(old).replace('"', '&quot;') if old else '', body)
 
 
 def _colors(el):
@@ -178,6 +191,8 @@ def auto_phrases(D, en_f=None, held=None):
         if new != t:
             E.set_par(p, new, mode='diff')
             D.auto_ph.add(p)
+            E.src[p] = [('*', 'صياغتك المعتمدة')]
+            D.ph_old = getattr(D, 'ph_old', {}); D.ph_old[p] = t          # نسخة ٥٥: «رجّع النص زي ما كان»
             n += 1
     return n
 
@@ -245,6 +260,8 @@ def build_review(D):
             it = {'kind': kind, 'title': title, 'html': _runs_html(E, el), 'page': cur, 'src': 'pdf'}
             if el in getattr(D, 'auto_ph', ()):
                 it['auto_ph'] = True
+                if el in getattr(D, 'ph_old', {}):
+                    it['ph_old'] = D.ph_old[el]
             if el in D.before and D.before[el] != ' '.join(E.text(el).split()):
                 it['before'] = D.before[el]
         else:
@@ -926,7 +943,7 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                 log('صياغاتك المعتمدة: اتحطت لوحدها مكان %d فقرة (متعلّمة بالأصفر).' % nph)
         except Exception as ex:
             log('تنبيه: الصياغات المعتمدة ما اتحطتش لوحدها (%s).' % ex)
-        n1 = E.apply_dictionary(encheck.guard(matcher.apply, en_f, held))
+        n1 = E.apply_dictionary(encheck.guard(matcher.apply, en_f, held), src='قاموس')
         if held:
             log('%d تغيير من القاموس/صياغاتك ما اتعملش لوحده لأنه مش زي التقرير الإنجليزي — هتلاقيه في المراجعة «مستنية موافقتك».' % len(held))
         try:                                   # «عن الفترة» where the English says «for the year» (نسخة ٥١)

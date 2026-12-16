@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٥٤', '١٦-١٢-٢٠٢٦'), ('٥٣', '١٦-١٢-٢٠٢٦'), ('٥٢', '١٦-١٢-٢٠٢٦'), ('٥١', '١٦-١٢-٢٠٢٦'), ('٥٠', '١٣-١٢-٢٠٢٦'), ('٤٩', '١٣-١٢-٢٠٢٦'), ('٤٨', '١٣-١٢-٢٠٢٦'), ('٤٧', '١٣-١٢-٢٠٢٦'), ('٤٦', '١٣-١٢-٢٠٢٦'), ('٤٥', '١٢-١٢-٢٠٢٦'), ('٤٤', '١٢-١٢-٢٠٢٦'), ('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٥٥', '١٦-١٢-٢٠٢٦'), ('٥٤', '١٦-١٢-٢٠٢٦'), ('٥٣', '١٦-١٢-٢٠٢٦'), ('٥٢', '١٦-١٢-٢٠٢٦'), ('٥١', '١٦-١٢-٢٠٢٦'), ('٥٠', '١٣-١٢-٢٠٢٦'), ('٤٩', '١٣-١٢-٢٠٢٦'), ('٤٨', '١٣-١٢-٢٠٢٦'), ('٤٧', '١٣-١٢-٢٠٢٦'), ('٤٦', '١٣-١٢-٢٠٢٦'), ('٤٥', '١٢-١٢-٢٠٢٦'), ('٤٤', '١٢-١٢-٢٠٢٦'), ('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -417,6 +417,7 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 <div class="s" id="bkd" style="margin:.5em 0 0;font-size:.9rem"></div>
 <div class="row" style="margin-top:.3em"><button class="sec" type="button" id="bkpick" style="margin:0" title="كل يوم البرنامج بيحط نسخة في الفولدر ده لوحده (آخر ٣٠ يوم)">📁 فولدر النسخة اليومية</button><button class="sec" type="button" id="bkoff" style="margin:0" hidden>وقّف النسخة في الفولدر</button></div>
 <details style="margin-top:.6em" id="phd"><summary style="cursor:pointer;font-weight:600">صياغاتي المعتمدة (عربي بس) <span id="phn"></span></summary>
+<p style="margin:.3em 0"><a href="/phrasebook" target="_blank" style="color:var(--ac);font-weight:600">افتحها في صفحة لوحدها</a></p>
 <p class="s" style="margin:.4em 0;font-size:.9rem">اكتب أو الزق فقرات بالصياغة اللي بتحبها. فقرة واحدة، أو كذا فقرة بينهم سطر فاضي. Claude بياخدها وهو بيترجم: لو الإنجليزي معناه نفس المعنى بيكتبه بصياغتك ويغيّر الأرقام والتواريخ بس. وفي المراجعة، لو بند قريب من صياغة منهم ومش زيها، بتظهرلك جنبه تنسخها.</p>
 <textarea id="phin" rows="4" style="width:100%;box-sizing:border-box;direction:rtl;font:inherit;padding:.5em;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)" placeholder="الصق الصياغة هنا..."></textarea>
 <button type="button" id="phadd" style="margin:.4em 0">حفظ الصياغات</button>
@@ -970,6 +971,9 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == '/dictionary':
             from dict_page import DICT
             return self._send(200, DICT, 'text/html; charset=utf-8')
+        if u.path == '/phrasebook':                 # نسخة ٥٥: a page for his approved wordings, like the dictionary's
+            from phrase_page import PHRASES
+            return self._send(200, PHRASES, 'text/html; charset=utf-8')
         if u.path == '/mem':
             from engine import memory
             return self._send(200, {'items': memory.wording_list()})
@@ -1232,7 +1236,9 @@ class Handler(BaseHTTPRequestHandler):
                     it = next((x for x in r.get('items', []) if str(x.get('id')) == str(q.get('id'))), None)
                     if it is None:
                         return self._send(200, {'ok': False, 'error': 'البند مش موجود'})
+                    before = live._plain(it)
                     it['html'] = live.phrase_apply(src, it, str(q.get('text', '')), bool(q.get('nums')))
+                    it['ph_old'] = before                   # نسخة ٥٥: «رجّع النص زي ما كان»
                     it.pop('phr', None)
                     rv_save(d, r)
                     return self._send(200, {'ok': True, 'html': it['html']})
@@ -1290,6 +1296,25 @@ class Handler(BaseHTTPRequestHandler):
                     src = os.path.join(d, os.path.basename(r.get('docx', '')))
                     it['html'] = live.word_fix(src, it, int(q.get('li') or 0), str(q.get('line', '')), int(q.get('k') or 0),
                                                str(q.get('old', '')), str(q.get('new', '')))
+                    rv_save(d, r)
+                    return self._send(200, {'ok': True, 'html': it['html']})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': str(ex)})
+        if u.path == '/rv/undoph':                  # نسخة ٥٥: undo an approved wording put in place of a paragraph
+            q = self._json(); d = review_dir(q.get('f'))
+            if not d:
+                return self._send(404, {'ok': False, 'error': 'المراجعة مش موجودة'})
+            try:
+                from engine import live
+                with RV_LOCK:
+                    r = rv_load(d)
+                    it = next((x for x in r.get('items', []) if str(x.get('id')) == str(q.get('id'))), None)
+                    if it is None:
+                        return self._send(200, {'ok': False, 'error': 'البند مش موجود'})
+                    src = os.path.join(d, os.path.basename(r.get('docx', '')))
+                    it['html'] = live._keep_labels(it.get('html', ''), live.undo_phrase(src, it))
+                    it.pop('ph_old', None); it.pop('auto_ph', None)
                     rv_save(d, r)
                     return self._send(200, {'ok': True, 'html': it['html']})
             except Exception as ex:

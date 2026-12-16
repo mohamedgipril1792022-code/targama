@@ -40,10 +40,28 @@ def _wordcount(old, new):
 
 
 STRUCT = re.compile(r'(<(?!/?mark\b)[^>]+>)')          # table / row / cell / line-break tags
-MARK = re.compile(r'<mark class="(\w+)">|</mark>')
+MARK = re.compile(r'<mark class="(\w+)"([^>]*)>|</mark>')
 
 
-def _chunk_apply(chunk, fn):
+def _keep_labels(old_h, new_h):
+    """نسخة ٥٥: the html of a paragraph made again (after a change) keeps the «قاموس» / «صياغتك المعتمدة» of its
+    other words: a highlighted word with the same text as a labelled one gets its label back"""
+    labs = {}
+    for m in re.finditer(r'<mark class="\w+"( [^>]+)>(.*?)</mark>', old_h or ''):
+        labs.setdefault(m.group(2), m.group(1))
+    if not labs:
+        return new_h
+    return re.sub(r'<mark class="(\w+)">(.*?)</mark>',
+                  lambda m: '<mark class="%s"%s>%s</mark>' % (m.group(1), labs[m.group(2)], m.group(2)) if m.group(2) in labs else m.group(0),
+                  new_h or '')
+
+
+def _label(h, lab):
+    """نسخة ٥٤: highlighted words with no source yet get title=«lab» (the tooltip on the review screen)"""
+    return re.sub(r'<mark class="(\w+)">', lambda m: '<mark class="%s" title="%s">' % (m.group(1), H.escape(lab)), h or '')
+
+
+def _chunk_apply(chunk, fn, label=None):
     """one line of an item (text with <mark>s): fn runs on the WHOLE line, so a dictionary phrase that crosses a
     highlighted word («المنتهية <mark>خلال</mark> 31 ديسمبر») still matches (نسخة ٥٢: before, each piece between
     tags was tried alone and the screen never changed). Words that stay keep their colour; changed words get yellow."""
@@ -51,7 +69,7 @@ def _chunk_apply(chunk, fn):
     for m in MARK.finditer(chunk):
         for c in H.unescape(chunk[pos:m.start()]):
             chars.append((c, cls))
-        cls = m.group(1) if m.group(0) != '</mark>' else None
+        cls = (m.group(1), m.group(2)) if m.group(0) != '</mark>' else None
         pos = m.end()
     for c in H.unescape(chunk[pos:]):
         chars.append((c, cls))
@@ -73,13 +91,14 @@ def _chunk_apply(chunk, fn):
         if op == 'equal':
             out += words[i1:i2]
         else:
-            out += [(w, 'y') for w in nw[j1:j2]]
+            at = (' title="%s"' % H.escape(label) + (' data-old="%s"' % H.escape(' '.join(ow[i1:i2])) if i2 > i1 else '')) if label else ''
+            out += [(w, ('y', at)) for w in nw[j1:j2]]
     html, k0, buf = [], None, []
 
     def flush():
         if buf:
             t = H.escape(' '.join(buf))
-            html.append('<mark class="%s">%s</mark>' % (k0, t) if k0 else t)
+            html.append('<mark class="%s"%s>%s</mark>' % (k0[0], k0[1], t) if k0 else t)
     for w, k in out:
         if k != k0:
             flush(); buf.clear()
@@ -91,13 +110,13 @@ def _chunk_apply(chunk, fn):
     return ''.join(html), 1
 
 
-def _html_apply(h, fn):
+def _html_apply(h, fn, label=None):
     """apply fn to the text of an item's html; words that change get <mark class="y">"""
     out, changed = [], 0
     for part in STRUCT.split(h or ''):
         if not part or STRUCT.fullmatch(part):
             out.append(part); continue
-        nh, c = _chunk_apply(part, fn)
+        nh, c = _chunk_apply(part, fn, label)
         out.append(nh); changed += c
     return ''.join(out), changed
 
@@ -122,7 +141,7 @@ def dict_apply(path, wrong, right, items, apply, f=None, held=None):
         nt = ma(t2)
         return nt if nt != t2 else t
     for it in items:
-        h, c = _html_apply(it.get('html', ''), fn)
+        h, c = _html_apply(it.get('html', ''), fn, 'قاموس')
         if c:
             ni += 1
             if apply:
@@ -147,7 +166,7 @@ def items_apply(r, rules, f=None, held=None):
         return nt if nt != t2 else t
     n = 0
     for it in r.get('items', []):
-        h, c = _html_apply(it.get('html', ''), fn)
+        h, c = _html_apply(it.get('html', ''), fn, 'قاموس')
         if c:
             it['html'] = h; n += 1
     return n
@@ -189,9 +208,27 @@ def held_apply(path, it):
     if p is None:
         raise RuntimeError('ما لقيتش الفقرة دي في ملف الورد (يمكن اتعدلت).')
     E.set_par(p, it['held']['new'])
-    h = _runs_html(E, p)
+    h = _label(_runs_html(E, p), 'قاموس' if it['held'].get('src') == 'القاموس' else it['held'].get('src') or '')
     _save(E, path)
     return h
+
+
+def undo_phrase(path, it):
+    """نسخة ٥٥: «رجّع النص زي ما كان»: the paragraph his approved wording replaced by itself goes back to what the
+    program wrote first (in the Word file and on the screen) -> new item html"""
+    from .engine import _runs_html
+    old = it.get('ph_old')
+    if not old:
+        raise RuntimeError('مش لاقي النص القديم بتاع البند ده.')
+    _check_closed(path)
+    E = Editor(path)
+    p, _ = find_par(E, _plain(it))
+    if p is None:
+        raise RuntimeError('ما لقيتش الفقرة دي في ملف الورد (يمكن اتعدلت).')
+    _backup(path)
+    E.set_par(p, old)
+    _save(E, path)
+    return _runs_html(E, p)
 
 
 def _item_lines(h):
@@ -260,11 +297,11 @@ def word_fix(path, it, li, line, k, old, new):
     E.sub_in_par(p, old, new, start=pos)
     _save(E, path)
     if tbl is None:
-        return _runs_html(E, p)
+        return _keep_labels(h, _runs_html(E, p))
     rows = []
     for tr in E.rows(tbl):
         rows.append('<tr>%s</tr>' % ''.join('<td>%s</td>' % '<br>'.join(_runs_html(E, x) for x in tc.findall(W('p'))) for tc in E.tcs(tr)))
-    return '<table>%s</table>' % ''.join(rows)
+    return _keep_labels(h, '<table>%s</table>' % ''.join(rows))
 
 
 def _norm(t):
@@ -320,7 +357,7 @@ def phrase_apply(path, item, new_text, keep_numbers=False):
     _check_closed(path); _backup(path)
     E.set_par(best, _norm(new_text))
     _save(E, path)
-    return _runs_html(E, best)
+    return _label(_keep_labels(item.get('html', ''), _runs_html(E, best)), 'صياغتك المعتمدة')
 
 
 def current_text(path, item):
@@ -389,7 +426,7 @@ def auto_apply(path, r, pend):
                 t2 = dictionary.letters(t)
                 nt = m(t2)
                 return nt if nt != t2 else t
-            h, c = _html_apply(it.get('html', ''), fn)
+            h, c = _html_apply(it.get('html', ''), fn, 'قاموس')
             if c:
                 it['html'] = h
     nph = 0
@@ -399,7 +436,8 @@ def auto_apply(path, r, pend):
         if p is None:
             continue
         E.set_par(p, _norm(same_numbers(a, plain)))
-        it['html'] = _runs_html(E, p)
+        it['html'] = _label(_keep_labels(it.get('html', ''), _runs_html(E, p)), 'صياغتك المعتمدة')
+        it['ph_old'] = plain
         it['auto_ph'] = True
         it.pop('phr', None)
         nph += 1
