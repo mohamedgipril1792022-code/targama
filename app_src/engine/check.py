@@ -172,6 +172,18 @@ def check(path, orig_path=None):
                         break
             hist.append((nums, is_tot))
 
+    # 7) نسخة ٥٦: a figure in the statements next to «إيضاح N» that is nowhere in note N (read only)
+    try:
+        for lab, cell, yr, n, title in notes_vs_statements(d):
+            k0 = len(out)
+            add('warn', 'الإيضاح والقائمة', 'في القوائم «%s»%s = %s وجنبه إيضاح %s، والرقم ده مش موجود في إيضاح %s «%s». راجع الرقمين.'
+                % (_short(lab, 6), ' (%s)' % yr if yr else '', cell, n, n, _short(title, 6)), _short(lab, 6))
+            if len(out) > k0:                          # «روح للبند» on the review screen
+                out[-1]['find'] = [lab, cell]
+                out[-1]['find2'] = [title] if title else []
+    except Exception as ex:
+        add('warn', 'فحص الإيضاحات', 'ما قدرتش أقارن الإيضاحات بالقوائم (%s).' % ex)
+
     order = {'err': 0, 'warn': 1}
     out.sort(key=lambda x: order[x['lvl']])
     # نسخة ٥٢: a wrong word or phrase from his dictionary still in the report (read only, nothing is changed)
@@ -188,4 +200,93 @@ def check(path, orig_path=None):
                         % (e['wrong'], e['right']), _short(t))
     except Exception as ex:
         add('warn', 'فحص القاموس', 'ما قدرتش أفحص كلمات القاموس (%s).' % ex)
+    return out
+
+
+PNUM = re.compile(r'\(?[\d٠-٩][\d٠-٩,٬]{2,}(?:[.٫][\d٠-٩]+)?\)?')
+
+
+def notes_vs_statements(d):
+    """نسخة ٥٦: each statement row with a note number in its «إيضاح» column: every figure on the row should appear in
+    that note (in a table, in its text, or as the sum of rows right after each other in one of its table columns).
+    -> [(row label, the cell as written, its year from the header, note number, note title)] for the figures that don't. Clear cases only:
+    notes with no figures at all, and figures under 1, are left out."""
+    blocks = fixhdr._blocks(d)
+    start = None
+    for i, e in enumerate(blocks):
+        if e.tag == qn('w:p') and fixhdr._bold(e) and fixhdr.MAIN.match(_txt(e)) and \
+                int(fixhdr.MAIN.match(_txt(e)).group(1)) == 1 and any(fixhdr._is_sect(x) for x in blocks[:i]):
+            start = i
+    if start is None:
+        return []
+    vals, sums, titles = {}, {}, {}
+    cur = None
+    for e in blocks[start:]:
+        if e.tag == qn('w:p'):
+            t = ' '.join(_txt(e).split())
+            m = fixhdr.MAIN.match(t)
+            if m and fixhdr._bold(e) and len(t) < 90 and not fixhdr.SUB.match(t):
+                cur = int(m.group(1))
+                titles.setdefault(cur, repage.RX_CONT.sub('', t[len(m.group(0)):]).strip())
+                continue
+            if cur is not None:
+                for x in PNUM.findall(t):
+                    v = _num(x)
+                    if v is not None:
+                        vals.setdefault(cur, []).append(abs(v))
+            continue
+        if cur is None:
+            continue
+        cols = {}
+        for tr in e.iter(qn('w:tr')):
+            for ci, tc in enumerate(tr.findall(qn('w:tc'))):
+                v = _num(' '.join(_txt(tc).split()))
+                if v is not None:
+                    vals.setdefault(cur, []).append(abs(v))
+                    cols.setdefault(ci, []).append(v)
+        for col in cols.values():                     # a statement line can be several rows of the note added up
+            for i in range(len(col)):
+                s_ = 0.0
+                for j in range(i, min(len(col), i + 25)):
+                    s_ += col[j]
+                    if j > i:
+                        sums.setdefault(cur, []).append(abs(s_))
+    out = []
+    for tb in [e for e in blocks[:start] if e.tag == qn('w:tbl')]:
+        rows = tb.findall(qn('w:tr'))
+        col = None
+        for tr in rows[:4]:
+            for i, tc in enumerate(tr.findall(qn('w:tc'))):
+                if re.sub(r'\s', '', _txt(tc)) in ('إيضاح', 'ايضاح', 'إيضاحات', 'ايضاحات'):
+                    col = i
+            if col is not None:
+                break
+        if col is None:
+            continue
+        years = {}                                   # column -> «2025» from the header rows
+        for tr in rows[:4]:
+            for i, tc in enumerate(tr.findall(qn('w:tc'))):
+                y = re.search(r'(?:19|20)\d\d', _txt(tc).translate(DIG))
+                if y:
+                    years.setdefault(i, y.group(0))
+        for tr in rows:
+            tcs = tr.findall(qn('w:tc'))
+            if col >= len(tcs):
+                continue
+            refs = [int(x) for x in re.findall(r'(\d{1,3})(?:[.\-]\d{1,2})*', _txt(tcs[col]).translate(DIG))]
+            refs = [n for n in refs if len(vals.get(n, [])) >= 2]
+            if not refs:
+                continue
+            label = next((' '.join(_txt(tc).split()) for tc in tcs if re.search('[%s]{2,}' % AR, _txt(tc))), '')
+            for ci, tc in enumerate(tcs):
+                if ci == col:
+                    continue
+                cell = ' '.join(_txt(tc).split())
+                v = _num(cell)
+                if v is None or abs(v) < 1:
+                    continue
+                av = abs(v)
+                if any(abs(x - av) <= 1.5 for n in refs for x in vals.get(n, []) + sums.get(n, [])):
+                    continue
+                out.append((label, cell, years.get(ci, ''), '، '.join(str(n) for n in refs), titles.get(refs[0], '')))
     return out

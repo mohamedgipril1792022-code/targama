@@ -57,6 +57,9 @@ const rank=it=>it.chg==='num'?9:it.chg==='std'?8:(RANK[it.kind]??6);
 fetch('/prefs').then(r=>r.json()).then(p=>{if(p.ord&&p.ord!==document.getElementById('ord').value){document.getElementById('ord').value=p.ord;if(typeof build==='function'&&LIST.length){POS=0;LIST=[];build()}}}).catch(()=>{});
 // نسخة ٥٥: items the program changed by itself (dictionary / approved wording), for the filter «اللي اتغيّر تلقائي بس»
 const isAuto=it=>/<mark[^>]* title="(قاموس|صياغتك)/.test(it.html||'')||!!it.auto_ph||!!it.ph_old||!!it.held;
+// نسخة ٥٦: the review item that holds all these words (for «روح للقائمة» / «روح للإيضاح» in «افحص التقرير»)
+const plainOf=it=>{const t=document.createElement('div');t.innerHTML=(it.html||'').replace(/<\/td>|<br>/g,' ');return t.textContent.replace(/\s+/g,' ')};
+const itemOf=parts=>D.items.find(it=>{const t=plainOf(it);return parts.every(p=>t.includes(String(p).replace(/\s+/g,' ')))});
 const grp=k=>({new:'new',newtable:'new',edit:'edit',table:'edit',conflict:'note',flag:'note',deleted:'deleted'}[k]);
 // نسخة ٥٢: a word added in the dictionary page (another tab) shows here as soon as you come back to this tab
 let afT=0;const afBack=()=>{if(document.visibilityState==='visible'&&D&&Date.now()-afT>2500){afT=Date.now();autofix()}};
@@ -158,11 +161,16 @@ $('chk').onclick=async()=>{const old=document.getElementById('chkbox');if(old)ol
   let r;try{r=await (await fetch('/rv/check',{method:'POST',body:JSON.stringify({f:F})})).json()}catch(e){r={ok:false,error:'الاتصال اتقطع'}}
   const m=d.querySelector('.m');
   if(!r.ok){m.textContent='✗ '+r.error;return}
-  if(!r.items.length){m.innerHTML='✓ مالقيتش مشاكل. (الفحص بيدوّر على: الترقيم، عمود إيضاح، الهيدرز، Error!، كلمات لازقة، إنجليزي متنسي، أقواس، إجماليات)';return}
+  if(!r.items.length){m.innerHTML='✓ مالقيتش مشاكل. (الفحص بيدوّر على: الترقيم، عمود إيضاح، الهيدرز، Error!، كلمات لازقة، إنجليزي متنسي، أقواس، إجماليات، أرقام القوائم قصاد الإيضاحات)';return}
   const ne=r.items.filter(x=>x.lvl==='err').length;
   m.innerHTML='<p style="margin:.2em 0 .6em">'+(ne?'<b style="color:#b00">'+ne+' مشكلة مهمة</b> و':'')+(r.items.length-ne)+' تنبيه للمراجعة. «نسخ» بينسخ كلام تدوّر عليه في Word (Ctrl+F).</p>'
    +r.items.map((x,i)=>'<div style="border-top:1px solid var(--bd);padding:.45em 0"><span class="badge" style="background:'+(x.lvl==='err'?'var(--r)':'var(--y)')+'">'+esc(x.what)+'</span> '+esc(x.text)
-     +(x.where?' <button type="button" data-i="'+i+'" style="padding:0 8px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">نسخ</button>':'')+'</div>').join('');
+     +(x.where?' <button type="button" data-i="'+i+'" style="padding:0 8px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">نسخ</button>':'')
+     +(x.find&&itemOf(x.find)?' <button type="button" data-j="'+i+'" style="padding:0 8px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">روح للقائمة</button>':'')
+     +(x.find2&&x.find2.length&&itemOf(x.find2)?' <button type="button" data-k="'+i+'" style="padding:0 8px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">روح للإيضاح</button>':'')+'</div>').join('');
+  const jump=parts=>{const it=itemOf(parts);if(!it)return;$('flt').value='all';build();POS=Math.max(0,LIST.findIndex(y=>y.id===it.id));show();d.remove()};
+  m.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>jump(r.items[+b.dataset.j].find));
+  m.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>jump(r.items[+b.dataset.k].find2));
   m.querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(r.items[+b.dataset.i].where);b.textContent='✓ اتنسخ'}catch(e){b.textContent='مش متاح'}});};
 $('openw').onclick=()=>fetch('/rv/open?f='+encodeURIComponent(F));
 $('copy').onclick=async()=>{const it=LIST[POS];if(!it)return;const t=document.createElement('div');t.innerHTML=it.html;
