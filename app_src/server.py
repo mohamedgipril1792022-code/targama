@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٥٠', '١٣-١٢-٢٠٢٦'), ('٤٩', '١٣-١٢-٢٠٢٦'), ('٤٨', '١٣-١٢-٢٠٢٦'), ('٤٧', '١٣-١٢-٢٠٢٦'), ('٤٦', '١٣-١٢-٢٠٢٦'), ('٤٥', '١٢-١٢-٢٠٢٦'), ('٤٤', '١٢-١٢-٢٠٢٦'), ('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٥١', '١٦-١٢-٢٠٢٦'), ('٥٠', '١٣-١٢-٢٠٢٦'), ('٤٩', '١٣-١٢-٢٠٢٦'), ('٤٨', '١٣-١٢-٢٠٢٦'), ('٤٧', '١٣-١٢-٢٠٢٦'), ('٤٦', '١٣-١٢-٢٠٢٦'), ('٤٥', '١٢-١٢-٢٠٢٦'), ('٤٤', '١٢-١٢-٢٠٢٦'), ('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -146,6 +146,29 @@ def rank_items(r):
             n = phrases.nearest(t)
             if n:
                 it['phr'], it['phr_sim'] = n
+
+
+_RANK = {}
+
+
+def rank_cached(d, r):
+    """rank_items, kept until the review, the phrases or the library change (opening the review was slow)"""
+    from engine import library, phrases
+    def mt(p):
+        try:
+            return os.path.getmtime(p)
+        except OSError:
+            return 0
+    key = (mt(os.path.join(d, 'مراجعة.json')), mt(phrases.PH), mt(library.STD), mt(library.IDX))
+    c = _RANK.get(d)
+    if c and c[0] == key:
+        for it in r.get('items', []):
+            v = c[1].get(it.get('id'))
+            if v:
+                it.update(v)
+        return
+    rank_items(r)
+    _RANK[d] = (key, {it.get('id'): {k: it[k] for k in ('chg', 'phr', 'phr_sim') if k in it} for it in r.get('items', [])})
 
 
 def make_final(d):
@@ -893,14 +916,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def _send(self, code, body, ctype='application/json; charset=utf-8'):
+    def _send(self, code, body, ctype='application/json; charset=utf-8', cache='no-store'):
         if isinstance(body, (dict, list)):
             body = json.dumps(body, ensure_ascii=False)
         b = body.encode('utf-8') if isinstance(body, str) else body
         self.send_response(code)
         self.send_header('Content-Type', ctype)
         self.send_header('Content-Length', str(len(b)))
-        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Cache-Control', cache)
         self.end_headers()
         self.wfile.write(b)
 
@@ -1004,7 +1027,7 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == '/backup/off':
             c = load_cfg(); c['backup_dir'] = ''; save_cfg(c)
             return self._send(200, {'ok': True})
-        if u.path in ('/rv/data', '/rv/pdf', '/rv/open'):
+        if u.path in ('/rv/data', '/rv/pdf', '/rv/open', '/rv/cur'):
             d = review_dir(q.get('f', [''])[0])
             if not d:
                 return self._send(404, {'error': 'المراجعة مش موجودة'})
@@ -1012,10 +1035,19 @@ class Handler(BaseHTTPRequestHandler):
                 r = rv_load(d)
             if u.path == '/rv/data':
                 try:
-                    rank_items(r)
+                    rank_cached(d, r)
                 except Exception:
                     err(traceback.format_exc())
                 return self._send(200, r)
+            if u.path == '/rv/cur':                # the item's paragraph as it is now in the saved Word file
+                it = next((x for x in r.get('items', []) if str(x.get('id')) == q.get('id', [''])[0]), None)
+                src = os.path.join(d, os.path.basename(r.get('docx', '')))
+                try:
+                    from engine import live
+                    t = live.current_text(src, it) if it and os.path.exists(src) else None
+                except Exception:
+                    err(traceback.format_exc()); t = None
+                return self._send(200, {'ok': True, 'text': t})
             if u.path == '/rv/open':
                 p = os.path.join(d, os.path.basename(r.get('docx', '')))
                 if os.path.exists(p):
@@ -1024,8 +1056,8 @@ class Handler(BaseHTTPRequestHandler):
             fn = os.path.basename(r.get('cr' if q.get('src', [''])[0] == 'cr' else 'pdf', ''))
             p = os.path.join(d, fn)
             if fn and os.path.exists(p):
-                with open(p, 'rb') as fh:
-                    return self._send(200, fh.read(), 'application/pdf')
+                with open(p, 'rb') as fh:          # the browser keeps it: moving between items doesn't read it again (نسخة ٥١)
+                    return self._send(200, fh.read(), 'application/pdf', 'private, max-age=3600')
             return self._send(404, {'error': 'not found'})
         if u.path.startswith('/pdf/'):
             parts = u.path.split('/')
@@ -1153,9 +1185,17 @@ class Handler(BaseHTTPRequestHandler):
         if u.path in ('/phrases/add', '/phrases/edit'):
             from engine import phrases
             q = self._json()
-            if u.path == '/phrases/add':
-                return self._send(200, {'ok': True, 'added': phrases.add(str(q.get('text', ''))[:200000]), 'n': phrases.count()})
-            return self._send(200, {'ok': True, 'n': phrases.edit(str(q.get('id', '')), str(q.get('text', ''))[:20000])})
+            try:
+                if u.path == '/phrases/add':
+                    t = str(q.get('text', ''))[:200000]
+                    added = phrases.add(t)
+                    ok = any(phrases._norm(' '.join(t.split())) == k for _, k in phrases._prepared()) if ' '.join(t.split()) else False
+                    return self._send(200, {'ok': ok or bool(added), 'added': added, 'n': phrases.count(),
+                                            'error': '' if ok or added else 'الصياغة ما اتحفظتش في الملف'})
+                return self._send(200, {'ok': True, 'n': phrases.edit(str(q.get('id', '')), str(q.get('text', ''))[:20000])})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': str(ex)})
         if u.path == '/lib/del':
             from engine import library
             return self._send(200, {'ok': True, 'n': library.remove(str(self._json().get('id', '')))})
@@ -1174,6 +1214,7 @@ class Handler(BaseHTTPRequestHandler):
                         w, rt = ' '.join(str(q.get('wrong', '')).split()), ' '.join(str(q.get('right', '')).split())
                         res = live.dict_apply(src, w, rt, r.get('items', []), bool(q.get('apply')))
                         if q.get('apply'):
+                            r['dict_applied'] = sorted(set(r.get('dict_applied') or []) | {w + '\u2192' + rt})
                             rv_save(d, r)
                         return self._send(200, dict(res, ok=True, items_html={str(it.get('id')): it['html'] for it in r.get('items', [])} if q.get('apply') else {}))
                     it = next((x for x in r.get('items', []) if str(x.get('id')) == str(q.get('id'))), None)
@@ -1183,6 +1224,33 @@ class Handler(BaseHTTPRequestHandler):
                     it.pop('phr', None)
                     rv_save(d, r)
                     return self._send(200, {'ok': True, 'html': it['html']})
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': str(ex)})
+        if u.path == '/rv/autofix':                 # نسخة ٥١: dictionary + approved wording put in by themselves
+            q = self._json(); d = review_dir(q.get('f'))
+            if not d:
+                return self._send(404, {'ok': False, 'error': 'المراجعة مش موجودة'})
+            try:
+                from engine import live
+                with RV_LOCK:
+                    r = rv_load(d)
+                    src = os.path.join(d, os.path.basename(r.get('docx', '')))
+                    if not os.path.exists(src):
+                        return self._send(200, {'ok': False, 'error': 'ملف الورد مش موجود في الفولدر.'})
+                    pend = live.auto_pending(src, r)
+                    if not pend['dict'] and not pend['phrases']:
+                        if r.get('dict_applied') != pend['all']:
+                            r['dict_applied'] = pend['all']; rv_save(d, r)
+                        return self._send(200, {'ok': True, 'dict': 0, 'phrases': 0})
+                    try:
+                        live._check_closed(src)
+                    except RuntimeError:
+                        return self._send(200, {'ok': True, 'locked': True, 'dict': pend['dict'], 'phrases': len(pend['phrases'])})
+                    res = live.auto_apply(src, r, pend)
+                    rv_save(d, r)
+                    return self._send(200, dict(res, ok=True, items={str(it.get('id')): {'html': it['html'], 'auto_ph': bool(it.get('auto_ph'))}
+                                                                    for it in r.get('items', [])}))
             except Exception as ex:
                 err(traceback.format_exc())
                 return self._send(200, {'ok': False, 'error': str(ex)})

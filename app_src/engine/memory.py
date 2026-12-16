@@ -31,7 +31,8 @@ def _save(p, obj):
     tmp = p + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
         json.dump(obj, f, ensure_ascii=False, indent=0)
-    os.replace(tmp, p)
+    from .dictionary import replace_file          # retries: Windows can hold the file for a moment (نسخة ٥١)
+    replace_file(tmp, p)
 
 
 def norm(t):

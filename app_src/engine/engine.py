@@ -153,6 +153,76 @@ def _colors(el):
     return cs
 
 
+def auto_phrases(D):
+    """paragraphs that are his approved wording almost word for word -> his wording, numbers from this report"""
+    from . import phrases
+    from .live import same_numbers
+    E = D.E
+    D.auto_ph = set()
+    if not phrases.count():
+        return 0
+    n = 0
+    for p in list(E.body.iter(W('p'))):
+        if any(x.tag == W('tbl') for x in p.iterancestors()):
+            continue
+        t = ' '.join(E.text(p).split())
+        if len(t.split()) < 4:
+            continue
+        a = phrases.auto(t)
+        if not a:
+            continue
+        new = ' '.join(same_numbers(a, t).split())
+        if new != t:
+            E.set_par(p, new, mode='diff')
+            D.auto_ph.add(p)
+            n += 1
+    return n
+
+
+_EN_YEAR = re.compile(r'\b(?:for|during)\s+the\s+(?:financial\s+)?year\s+(?:then\s+)?ended\b|\byear\s+ended\b', re.I)
+_EN_PERIOD = re.compile(r'\bperiod\s+(?:from|ended|then\s+ended|commencing)\b|\bfor\s+the\s+(?:financial\s+)?period\b', re.I)
+_AR_DATE = r'(?:[\d٠-٩]{1,2}\s+\S+\s+[\d٠-٩]{4})'
+_AR_FIX = [
+    (re.compile(r'(عن|خلال)\s+الفترة\s+من\s+' + _AR_DATE + r'\s+(?:حتى|إلى|الى)\s+'), lambda m: m.group(1) + ' السنة المنتهية في '),
+    (re.compile(r'للفترة\s+من\s+' + _AR_DATE + r'\s+(?:حتى|إلى|الى)\s+'), lambda m: 'للسنة المنتهية في '),
+    (re.compile(r'(عن|خلال)\s+الفترة\s+المنتهية'), lambda m: m.group(1) + ' السنة المنتهية'),
+    (re.compile(r'للفترة\s+المنتهية'), lambda m: 'للسنة المنتهية'),
+]
+_AR_PERIOD = re.compile(r'(?:عن|خلال)\s+الفترة\s+(?:من|المنتهية)|للفترة\s+(?:من|المنتهية)')
+
+
+def period_fix(E, pages):
+    """the English says only «for the year ended» (no period anywhere): «عن الفترة من … حتى» / «للفترة المنتهية»
+    that came from the template, a dictionary line or an approved phrase -> «عن السنة المنتهية في». -> places"""
+    en = '\n'.join(pages or [])
+    if not en or not _EN_YEAR.search(en) or _EN_PERIOD.search(en):
+        return 0
+
+    def fn(t, in_table=None):
+        for rx, rep in _AR_FIX:
+            t = rx.sub(rep, t)
+        return t
+    return E.apply_dictionary(fn)
+
+
+def period_check(E, pages):
+    """English has both (this year + a first period in the comparative): more «الفترة» in Arabic than «period»
+    in English -> a note to look at them (not changed by itself)"""
+    en = '\n'.join(pages or [])
+    if not en or not _EN_YEAR.search(en):
+        return []
+    if not _EN_PERIOD.search(en):
+        left = sum(len(re.findall(r'(?:عن|خلال)\s+الفترة|للفترة|الفترة\s+من', E.text(p))) for p in E.all_pars(True))
+        if left:
+            return ['لسه فيه «الفترة» في %d مكان في الورد، والتقرير الإنجليزي كله «for the year» ومفيهوش period. دوّر على «الفترة» (Ctrl+F) وغيّرها لـ«السنة المنتهية في».' % left]
+        return []
+    n_ar = sum(len(_AR_PERIOD.findall(E.text(p))) for p in E.all_pars(True))
+    n_en = len(_EN_PERIOD.findall(en))
+    if n_ar > n_en:
+        return ['«عن الفترة / للفترة» مكتوبة في الورد %d مرة، والإنجليزي فيه «period» %d مرة بس والباقي «for the year». دوّر على «الفترة» (Ctrl+F) واتأكد إن كل واحدة مقابلها period في الإنجليزي.' % (n_ar, n_en)]
+    return []
+
+
 def build_review(D):
     """one item per highlighted paragraph / table, in document order, with the matching PDF page"""
     E, items, cur, title = D.E, [], None, ''
@@ -170,6 +240,8 @@ def build_review(D):
         if el.tag == W('p'):
             kind = 'new' if cs == {'green'} else 'edit'
             it = {'kind': kind, 'title': title, 'html': _runs_html(E, el), 'page': cur, 'src': 'pdf'}
+            if el in getattr(D, 'auto_ph', ()):
+                it['auto_ph'] = True
             if el in D.before and D.before[el] != ' '.join(E.text(el).split()):
                 it['before'] = D.before[el]
         else:
@@ -509,6 +581,7 @@ RULES = '''أنت مترجم ومحرر تقارير مالية مدققة (audi
 8. المصطلحات: assets = موجودات، liabilities = مطلوبات (والمفرد: الموجود/المطلوب) بمعنى بنود الميزانية فقط. أبقِ "بيان الالتزام"، "التزامات الأداء"، "الالتزامات المحتملة"، "الوفاء بالتزاماتها". استخدم قاموس المصطلحات المرفق.
 9. أرقام الإيضاحات وترقيم العناوين كما في الـPDF (مثال: "8. المخزون"، "10.1. تجارية"). لا تكتب عناوين "(تتمة)" ولا فواصل صفحات؛ البرنامج يضيفها.
 10. أرقام الصفحات في الفهرس وجملة "الإيضاحات ... في الصفحات" اتركها كما هي؛ البرنامج يحسبها.
+11. "for the year ended" = "عن السنة المنتهية في" (و"للسنة المنتهية في")، و"for the period from ... to ..." = "عن الفترة من ... حتى ...". اتبع الإنجليزي حرفياً في كل مكان (العنوان، رؤوس الصفحات، أعمدة المقارنة، الفقرات): لو القالب أو صياغة معتمدة أو القاموس فيها "الفترة" والإنجليزي بيقول year، اكتب "السنة" (op=edit)، والعكس. لا تعتبرهما نفس المعنى أبداً.
 
 صيغة الإخراج: JSON فقط بدون أي شرح:
 {"ops":[
@@ -836,12 +909,28 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         fix_header_units(E)
 
         # ---- 5) fixed wording, brackets ----
+        E.fix_letters()                        # ی / ک from the PDFs -> ي / ى / ك, so the dictionary finds them (نسخة ٥١)
         try:                                   # paragraphs the user rewrote in earlier reports
             from . import memory
             memory.apply_wording(E, log)
         except Exception as ex:
             log('تنبيه: الصياغات المحفوظة ما اتطبقتش (%s).' % ex)
+        try:                                   # his approved wording, put in by itself when it is the same paragraph (نسخة ٥١)
+            nph = auto_phrases(D)
+            if nph:
+                log('صياغاتك المعتمدة: اتحطت لوحدها مكان %d فقرة (متعلّمة بالأصفر).' % nph)
+        except Exception as ex:
+            log('تنبيه: الصياغات المعتمدة ما اتحطتش لوحدها (%s).' % ex)
         n1 = E.apply_dictionary(matcher.apply)
+        try:                                   # «عن الفترة» where the English says «for the year» (نسخة ٥١)
+            npf = period_fix(E, pages if has_text(pages) else [])
+            if npf:
+                log('«عن الفترة» اتغيرت لـ«عن السنة المنتهية في» في %d مكان، لأن التقرير الإنجليزي بيقول for the year.' % npf)
+                flags.append('اتغيرت «عن الفترة ...» لـ«عن السنة المنتهية في ...» في %d مكان، لأن التقرير الإنجليزي بيقول «for the year» ومفيهوش «period». راجعهم (متعلّمين بالأصفر).' % npf)
+            for t in period_check(E, pages if has_text(pages) else []):
+                flags.append(t)
+        except Exception as ex:
+            log('تنبيه: فحص «عن الفترة / عن السنة» ما اشتغلش (%s).' % ex)
         try:                                   # «شركة» always before the company's name (his rule)
             cw = company_word((rg or {}).get('name_ar') or '')
             if cw:
@@ -971,7 +1060,8 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                 it['id'] = i
             json.dump({'title': base, 'docx': os.path.basename(out_path), 'notes': os.path.basename(rep_path),
                        'pdf': os.path.basename(pdf_path), 'cr': os.path.basename(cr_path), 'items': items, 'done': {},
-                       'company': {'name_ar': (rg or {}).get('name_ar') or '', 'cr': (rg or {}).get('cr_number') or ''}},
+                       'company': {'name_ar': (rg or {}).get('name_ar') or '', 'cr': (rg or {}).get('cr_number') or ''},
+                       'dict_applied': dictionary.signature(dict_entries), 'auto_ph': [it['id'] for it in items if it.get('auto_ph')]},
                       open(os.path.join(out_dir, 'مراجعة.json'), 'w', encoding='utf-8'), ensure_ascii=False)
         except Exception:
             log('تعذّر حفظ بيانات المراجعة: ' + traceback.format_exc()[-300:])

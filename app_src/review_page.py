@@ -55,7 +55,17 @@ const RANK={conflict:0,flag:1,new:2,newtable:2,edit:3,deleted:4,table:5};
 const rank=it=>it.chg==='num'?9:it.chg==='std'?8:(RANK[it.kind]??6);
 fetch('/prefs').then(r=>r.json()).then(p=>{if(p.ord&&p.ord!==document.getElementById('ord').value){document.getElementById('ord').value=p.ord;if(typeof build==='function'&&LIST.length){POS=0;LIST=[];build()}}}).catch(()=>{});
 const grp=k=>({new:'new',newtable:'new',edit:'edit',table:'edit',conflict:'note',flag:'note',deleted:'deleted'}[k]);
-async function load(){D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();$('ttl').textContent='مراجعة — '+D.title;build(true)}
+async function load(){D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();$('ttl').textContent='مراجعة — '+D.title;build(true);autofix()}
+async function autofix(){let a;try{a=await (await fetch('/rv/autofix',{method:'POST',body:JSON.stringify({f:F})})).json()}catch(e){return}
+  const old=document.getElementById('afbox');if(old)old.remove();
+  if(!a.ok||(!a.dict&&!a.phrases))return;
+  const what=[a.dict?a.dict+' كلمة من القاموس':'',a.phrases?a.phrases+' فقرة بصياغتك المعتمدة':''].filter(Boolean).join(' و');
+  if(a.locked){const b=document.createElement('div');b.id='afbox';
+    b.style.cssText='padding:8px 14px;background:var(--y);border-bottom:1px solid var(--bd);display:flex;gap:10px;align-items:center;flex-wrap:wrap';
+    b.innerHTML='<span>فيه '+what+' لسه ما اتحطتش في ملف الورد، لأنه مفتوح في Word. احفظه واقفله، ودوس:</span><button type="button" style="padding:4px 14px;border:0;border-radius:8px;background:var(--ac);color:var(--acf);font-weight:600;cursor:pointer">حطّهم دلوقتي</button>';
+    document.querySelector('.bar').after(b);b.querySelector('button').onclick=autofix;return}
+  D.items.forEach(x=>{const h=(a.items||{})[String(x.id)];if(h){x.html=h.html;if(h.auto_ph){x.auto_ph=true;delete x.phr}}});show();
+  msg('✓ اتحط في ملف الورد لوحده: '+what+' (متعلّمين بالأصفر).',9000)}
 function build(first){const f=$('flt').value,cur=LIST[POS];
   LIST=D.items.filter(it=>f==='all'||(f==='todo'?!D.done[it.id]:grp(it.kind)===f));
   if($('ord').value==='imp'){const ix=new Map(D.items.map((x,i)=>[x.id,i]));LIST.sort((a,b)=>rank(a)-rank(b)||ix.get(a.id)-ix.get(b.id))}
@@ -64,7 +74,7 @@ function stats(){const n=D.items.length,d=Object.keys(D.done).filter(k=>D.done[k
   $('cnt').textContent=(LIST.length?('بند '+(POS+1)+' من '+LIST.length+' · '):'')+'اتراجع '+d+' من '+n;$('pb').style.width=(n?d/n*100:0)+'%'}
 function show(){stats();const it=LIST[POS];
   if(!it){$('card').innerHTML='<p style="font-size:1.1rem">'+(D.items.length&&Object.keys(D.done).length>=D.items.length?'✓ خلصت مراجعة كل البنود.':'مفيش بنود هنا.')+'</p>';return}
-  let h='<div class="meta"><span class="badge b-'+it.kind+'">'+KIND[it.kind]+'</span>'+(it.chg==='num'?'<span class="badge" title="الكلام زي القالب، الأرقام بس اللي اتغيرت">أرقام بس</span>':it.chg==='std'?'<span class="badge" title="النص ده موجود في تقرير معتمد قبل كده">صياغة معتمدة</span>':'')+(it.title?'<span class="sec">'+esc(it.title)+'</span>':'')+(it.page?'<span class="sec">· '+(it.src==='cr'?'السجل':'التقرير')+' ص '+it.page+'</span>':'')+(D.done[it.id]?'<span class="done-tag">✓ اتراجع</span>':'')+'</div>';
+  let h='<div class="meta"><span class="badge b-'+it.kind+'">'+KIND[it.kind]+'</span>'+(it.chg==='num'?'<span class="badge" title="الكلام زي القالب، الأرقام بس اللي اتغيرت">أرقام بس</span>':it.chg==='std'?'<span class="badge" title="النص ده موجود في تقرير معتمد قبل كده">صياغة معتمدة</span>':'')+(it.auto_ph?'<span class="badge" style="background:var(--g)" title="البند كان نفس صياغتك المعتمدة تقريباً حرفياً، فاتحطت لوحدها والأرقام بتاعة التقرير ده">صياغتك المعتمدة اتحطت لوحدها</span>':'')+(it.title?'<span class="sec">'+esc(it.title)+'</span>':'')+(it.page?'<span class="sec">· '+(it.src==='cr'?'السجل':'التقرير')+' ص '+it.page+'</span>':'')+(D.done[it.id]?'<span class="done-tag">✓ اتراجع</span>':'')+'</div>';
   h+='<div class="ar">'+it.html+'</div>';
   if(it.phr)h+='<div style="margin:.5em 0;padding:.5em .7em;border:1px dashed var(--ac);border-radius:8px"><b>صياغتك المعتمدة الأقرب ('+it.phr_sim+'٪):</b><div style="margin:.3em 0">'+esc(it.phr)+'</div><button type="button" id="phput" style="padding:3px 12px;border:0;border-radius:6px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer">حط صياغتي مكان البند</button> <button type="button" id="phcp" style="padding:2px 10px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">نسخ بس</button> <small>(بتتحط في ملف الورد وقدامك هنا، والأرقام والتواريخ بتفضل بتاعة التقرير ده)</small></div>';
   if(it.before)h+='<details><summary>النص في القالب قبل التعديل</summary><div class="ar">'+esc(it.before)+'</div></details>';
@@ -128,9 +138,8 @@ $('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
   const L=async a=>{try{return await (await fetch('/rv/dictlive',{method:'POST',body:JSON.stringify({f:F,wrong:w,right:r,apply:a})})).json()}catch(e){return {ok:false,error:'الاتصال اتقطع'}}};
   const c=await L(false);
   if(!c.ok||!c.count){msg('✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية'+(c.ok?' (مش موجودة في التقرير ده)':''));return}
-  if(!confirm('✓ اتضافت للقاموس.\n\nلقيت «'+w.trim()+'» في '+c.count+' مكان في التقرير ده. أغيّرهم لـ«'+r.trim()+'» في ملف الورد دلوقتي؟\n(لازم يكون محفوظ ومقفول في Word. نسخة من قبل التعديل بتتحفظ في .targama)')){msg('✓ اتضافت للقاموس للتقارير الجاية. التقرير ده ما اتغيرش.');return}
   const a=await L(true);
-  if(!a.ok){msg('✗ '+a.error+' (الكلمة اتضافت للقاموس، بس التقرير ده ما اتغيرش)',9000);return}
+  if(!a.ok){msg('✓ اتضافت للقاموس. '+a.error+' وهتتحط لوحدها أول ما تفتح المراجعة تاني والملف مقفول.',12000);return}
   D.items.forEach(x=>{const h=a.items_html[String(x.id)];if(h!=null)x.html=h});show();
   msg('✓ اتغيّرت في '+a.count+' مكان في ملف الورد (متعلّمة بالأصفر)، واتضافت للقاموس.',7000)};
 function msg(t,ms){$('copied').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('copied').textContent='',ms||5000)}
@@ -139,18 +148,23 @@ $('addph').onclick=()=>{const sel=(window.getSelection()+'').trim(),it=LIST[POS]
   const old=document.getElementById('phbox');if(old)old.remove();
   const d=document.createElement('div');d.id='phbox';
   d.style.cssText='position:fixed;inset:auto 16px 16px auto;width:min(620px,94vw);background:var(--card);color:var(--fg);border:2px solid var(--ac);border-radius:14px;padding:14px;box-shadow:0 6px 24px #0004;z-index:9;direction:rtl';
-  d.innerHTML='<b>احفظ كصياغة معتمدة</b><p style="margin:.3em 0 .5em;font-size:.9rem">عدّل النص للصياغة اللي انت عايزها (لو عدّلته في Word، الصق نسختك هنا). Claude هيكتب بيها في التقارير الجاية لما المعنى يبقى نفسه.</p><textarea rows="6" style="width:100%;box-sizing:border-box;direction:rtl;font:inherit;padding:.5em;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)"></textarea><div style="margin-top:.5em"><button type="button" data-a="s" style="padding:5px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer">حفظ</button> <button type="button" data-a="x" style="padding:5px 14px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer">إلغاء</button> <span class="m"></span></div>';
+  d.innerHTML='<b>احفظ كصياغة معتمدة</b><p style="margin:.3em 0 .5em;font-size:.9rem">عدّل النص للصياغة اللي انت عايزها (لو عدّلته في Word، الصق نسختك هنا). (احفظ ملف الورد الأول.) Claude هيكتب بيها في التقارير الجاية لما المعنى يبقى نفسه، ولو فقرة طلعت هي هي تقريباً حرفياً بتتحط لوحدها.</p><textarea rows="6" style="width:100%;box-sizing:border-box;direction:rtl;font:inherit;padding:.5em;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--fg)"></textarea><div style="margin-top:.5em"><button type="button" data-a="s" style="padding:5px 14px;border:0;border-radius:8px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer">حفظ</button> <button type="button" data-a="x" style="padding:5px 14px;border:1px solid var(--bd);border-radius:8px;background:transparent;color:var(--fg);cursor:pointer">إلغاء</button> <span class="m"></span></div>';
   document.body.appendChild(d);const ta=d.querySelector('textarea');ta.value=tx;ta.focus();
+  const sv=d.querySelector('[data-a=s]');
+  if(whole&&it&&!/table/.test(it.kind)){sv.disabled=true;d.querySelector('.m').textContent='بجيب نصك من ملف الورد...';   // نسخة ٥١: his edit in Word, not the old text
+    fetch('/rv/cur?f='+encodeURIComponent(F)+'&id='+it.id).then(r=>r.json()).then(c=>{if(c.text&&ta.value===tx){ta.value=c.text;d.querySelector('.m').textContent=c.text!==tx?'✓ ده النص زي ما هو في ملف الورد دلوقتي (آخر حفظ)':''}else d.querySelector('.m').textContent=''}).catch(()=>{d.querySelector('.m').textContent=''}).finally(()=>{sv.disabled=false})}
   d.querySelector('[data-a=x]').onclick=()=>d.remove();
-  d.querySelector('[data-a=s]').onclick=async()=>{const t=ta.value.trim(),m=d.querySelector('.m');if(t.split(/\s+/).length<3){m.textContent='اكتب ٣ كلمات على الأقل';return}
-    let r;try{r=await (await fetch('/phrases/add',{method:'POST',body:JSON.stringify({text:t})})).json()}catch(e){r={ok:false}}
-    if(!r.ok){m.textContent='✗ ما اتحفظتش، جرّب تاني';return}
-    d.remove();const head=r.added?'✓ اتحفظت كصياغة معتمدة (عندك '+r.n+')':'الصياغة دي محفوظة قبل كده';
-    if(!whole||!it||/table/.test(it.kind)){msg(head);return}
-    if(!confirm(head+'.\n\nأحطها مكان البند ده في ملف الورد كمان؟\n(لازم يكون محفوظ ومقفول في Word. نسخة من قبل التعديل بتتحفظ في .targama)')){msg(head);return}
+  sv.onclick=async()=>{const t=ta.value.trim(),m=d.querySelector('.m');if(t.split(/\s+/).length<3){m.textContent='اكتب ٣ كلمات على الأقل';return}
+    sv.disabled=true;m.textContent='جاري الحفظ...';
+    let r;try{r=await (await fetch('/phrases/add',{method:'POST',body:JSON.stringify({text:t})})).json()}catch(e){r={ok:false,error:'الاتصال اتقطع'}}
+    if(!r.ok){sv.disabled=false;m.textContent='✗ ما اتحفظتش'+(r.error?' ('+r.error+')':'')+'، دوس حفظ تاني';return}
+    d.remove();const head=r.added?'✓ اتحفظت كصياغة معتمدة (عندك '+r.n+')':'✓ الصياغة دي محفوظة عندك قبل كده';
+    const plain=(new DOMParser().parseFromString(it&&it.html||'','text/html').body.textContent||'').replace(/\s+/g,' ').trim();
+    if(!whole||!it||/table/.test(it.kind)||plain===t.replace(/\s+/g,' ')){msg(head,7000);return}
+    msg(head+'. بحطها مكان البند في ملف الورد...',20000);
     let a;try{a=await (await fetch('/rv/phraselive',{method:'POST',body:JSON.stringify({f:F,id:it.id,text:t})})).json()}catch(e){a={ok:false,error:'الاتصال اتقطع'}}
-    if(!a.ok){msg('✗ '+a.error,9000);return}
-    it.html=a.html;show();msg('✓ اتحطت مكان البند في ملف الورد (التغيير متعلّم بالأصفر).',7000)}};
+    if(!a.ok){msg(head+'. بس ما اتحطتش في ملف الورد: '+a.error,12000);return}
+    it.html=a.html;show();msg(head+'، واتحطت مكان البند في ملف الورد (التغيير متعلّم بالأصفر).',8000)}};
 async function tat(mode){
   const msg=mode==='hdr'?'ترجّع لكل قائمة هيدرها المنفصل، وترجّع حقول أرقام الصفحات اللي اتكتبت بإيدك؟ (تعديلاتك في النص مش هتتلمس)':mode==='pages'?'تحدّث أرقام الصفحات في الفهرس وتحت القوائم المالية حسب الصفحات دلوقتي؟':mode==='add'?'تضيف عناوين (تتمة) أول كل صفحة بيكمل فيها موضوع؟\n(القديمة بتتشال الأول وتتحط من جديد حسب الصفحات دلوقتي)':'تشيل كل عناوين (تتمة) من كل الصفحات نهائياً؟';
   if(!confirm(msg+'\n\nاحفظ ملف الورد واقفله الأول. نسخة قبل التعديل بتتحفظ في الفولدر المخفي .targama'))return;

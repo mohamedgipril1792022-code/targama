@@ -63,20 +63,25 @@ def dict_apply(path, wrong, right, items, apply):
     E = Editor(path)
     n = 0
     for p in E.all_pars(True):
-        t = E.text(p)
+        t = dictionary.letters(E.text(p))
         if t.strip():
             nt = m.apply(t)
             if nt != t:
                 n += _wordcount(t, nt)
     ni = 0
+    def fn(t):
+        t2 = dictionary.letters(t)
+        nt = m.apply(t2)
+        return nt if nt != t2 else t
     for it in items:
-        h, c = _html_apply(it.get('html', ''), m.apply)
+        h, c = _html_apply(it.get('html', ''), fn)
         if c:
             ni += 1
             if apply:
                 it['html'] = h
     if apply and n:
         _check_closed(path); _backup(path)
+        E.fix_letters()
         E.apply_dictionary(m.apply)
         _save(E, path)
     return {'count': n, 'items': ni}
@@ -98,6 +103,28 @@ def same_numbers(phrase, plain):
     return phrase
 
 
+def find_par(E, plain, lo=0.75):
+    """the Word paragraph of a review item: the same text, else the closest one (>= lo)"""
+    best, br = None, 0.0
+    cands = []
+    for p in E.body.iter(W('p')):
+        t = _norm(E.text(p))
+        if not t:
+            continue
+        if t == plain:
+            return p, 1.0
+        if abs(len(t) - len(plain)) < 0.4 * len(plain) + 10:
+            cands.append((p, t))
+    for p, t in cands:
+        sm = difflib.SequenceMatcher(None, t, plain, autojunk=False)
+        if sm.real_quick_ratio() <= max(br, lo - 0.01) or sm.quick_ratio() <= max(br, lo - 0.01):
+            continue
+        r = sm.ratio()
+        if r > br:
+            best, br = p, r
+    return (best, br) if best is not None and br >= lo else (None, br)
+
+
 def phrase_apply(path, item, new_text, keep_numbers=False):
     """put new_text in place of the item's paragraph -> new html of the item"""
     from .engine import _runs_html
@@ -107,20 +134,89 @@ def phrase_apply(path, item, new_text, keep_numbers=False):
     if not plain or item.get('kind') in ('table', 'newtable'):
         raise RuntimeError('البند ده جدول، الصياغة بتتحط مكان فقرة بس.')
     E = Editor(path)
-    best, br = None, 0.0
-    for p in E.body.iter(W('p')):
-        t = _norm(E.text(p))
-        if not t:
-            continue
-        if t == plain:
-            best, br = p, 1.0; break
-        if abs(len(t) - len(plain)) < 0.4 * len(plain) + 10:
-            r = difflib.SequenceMatcher(None, t, plain, autojunk=False).ratio()
-            if r > br:
-                best, br = p, r
-    if best is None or br < 0.75:
+    best, br = find_par(E, plain)
+    if best is None:
         raise RuntimeError('مش لاقي فقرة البند ده في ملف الورد (يمكن اتعدلت كتير في Word). الصق الصياغة بإيدك.')
     _check_closed(path); _backup(path)
     E.set_par(best, _norm(new_text))
     _save(E, path)
     return _runs_html(E, best)
+
+
+def current_text(path, item):
+    """the item's paragraph as it is now in the saved Word file (after his edits), or None"""
+    plain = _norm(H.unescape(TAG.sub('', item.get('html', ''))))
+    if not plain or item.get('kind') in ('table', 'newtable', 'conflict', 'flag', 'deleted'):
+        return None
+    p, _ = find_par(Editor(path), plain, lo=0.45)
+    return _norm(Editor.text(p)) if p is not None else None
+
+
+def _plain(it):
+    return _norm(H.unescape(TAG.sub('', it.get('html', ''))))
+
+
+def auto_pending(path, r):
+    """what نسخة ٥١ fixes by itself in a report: dictionary rules this report never had, and paragraphs that are
+    his approved wording almost word for word. -> {'dict': places, 'rules': [...], 'phrases': [(item, phrase)]}"""
+    from . import phrases
+    ents = dictionary.load()
+    done = set(r.get('dict_applied') or [])
+    new_rules = [e for e in ents if e.get('wrong') and e['wrong'] != e['right']
+                 and (e['wrong'] + '\u2192' + e['right']) not in done]
+    n = 0
+    E = None
+    if new_rules:
+        m = dictionary.Matcher(new_rules)
+        E = Editor(path)
+        for p in E.all_pars(True):
+            t = E.text(p)
+            if t.strip():
+                t2 = dictionary.letters(t)
+                nt = m.apply(t2, any(x.tag == W('tbl') for x in p.iterancestors()))
+                if nt != t2:
+                    n += _wordcount(t2, nt)
+    ph = []
+    seen = set(r.get('auto_ph') or [])
+    for it in r.get('items', []):
+        if it.get('kind') not in ('edit', 'new') or it.get('id') in seen or r.get('done', {}).get(str(it.get('id'))):
+            continue
+        a = phrases.auto(_plain(it))
+        if a:
+            ph.append((it, a))
+    return {'dict': n, 'rules': new_rules, 'phrases': ph, 'all': dictionary.signature(ents)}
+
+
+def auto_apply(path, r, pend):
+    """apply what auto_pending found to the Word file and the review items (changed words yellow)"""
+    from .engine import _runs_html
+    _check_closed(path); _backup(path)
+    E = Editor(path)
+    E.fix_letters()
+    nd = 0
+    if pend['dict']:
+        m = dictionary.Matcher(pend['rules'])
+        nd = E.apply_dictionary(m.apply)
+        for it in r.get('items', []):
+            def fn(t, m=m):
+                t2 = dictionary.letters(t)
+                nt = m.apply(t2)
+                return nt if nt != t2 else t
+            h, c = _html_apply(it.get('html', ''), fn)
+            if c:
+                it['html'] = h
+    nph = 0
+    for it, a in pend['phrases']:
+        plain = _plain(it)
+        p, _ = find_par(E, plain)
+        if p is None:
+            continue
+        E.set_par(p, _norm(same_numbers(a, plain)))
+        it['html'] = _runs_html(E, p)
+        it['auto_ph'] = True
+        it.pop('phr', None)
+        nph += 1
+    _save(E, path)
+    r['dict_applied'] = pend['all']
+    r['auto_ph'] = sorted(set(r.get('auto_ph') or []) | {it.get('id') for it, _ in pend['phrases']})
+    return {'dict': nd, 'phrases': nph}

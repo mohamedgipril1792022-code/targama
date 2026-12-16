@@ -105,27 +105,63 @@ def save(entries):
     os.makedirs(APPDIR, exist_ok=True)
     ents = [e for e in (_clean(x) for x in entries) if e['right'] and (e['wrong'] or e['en'])]
     tmp = PATH + '.tmp'
-    json.dump({'entries': ents, 'house': HOUSE_VER}, open(tmp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    os.replace(tmp, PATH)
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump({'entries': ents, 'house': HOUSE_VER}, f, ensure_ascii=False, indent=1)
+    replace_file(tmp, PATH)
     return ents
 
 
+def replace_file(tmp, dst, tries=12):
+    """os.replace with retries: on Windows the antivirus or another read can hold the file for a moment,
+    and the save failed the first time (نسخة ٥١)"""
+    import time
+    for i in range(tries):
+        try:
+            os.replace(tmp, dst)
+            return
+        except PermissionError:
+            if i == tries - 1:
+                raise
+            time.sleep(0.15 * (i + 1))
+
+
 # ---------------- matching ----------------
-AR = 'ء-ي'
-_ALEF = '[أإآا]'
+# letters of the Arabic block (Farsi yeh/keheh too: PDFs of the register sometimes give them)
+AR = '\u0621-\u064A\u066E-\u06D3\u06FA-\u06FF'
+_ALEF = '[أإآاٱ]'
+MARKS = '[\u064B-\u065F\u0670\u0640\u200C-\u200F]*'      # diacritics, tatweel, invisible direction marks
+_MARKS_RX = re.compile(MARKS)
+# نسخة ٥١: ى / ي / ی (and ك / ک) look the same in Word, so a word in the dictionary matches whichever one
+# the report has — before, «قطرى» in the dictionary missed «قطري» / «قطری» in the report.
+_CLASS = {'ى': '[ىيی]', 'ي': '[ىيی]', 'ی': '[ىيی]', 'ك': '[كک]', 'ک': '[كک]', 'ة': '[ةه]', 'ه': '[ةهۀ]'}
+
+
+def letters(text):
+    """Farsi yeh / keheh and Arabic presentation forms -> the ordinary Arabic letters (same look in Word)"""
+    if not text:
+        return text
+    import unicodedata
+    if any('\uFB50' <= c <= '\uFDFF' or '\uFE70' <= c <= '\uFEFF' for c in text):
+        text = ''.join(unicodedata.normalize('NFKC', c) if ('\uFB50' <= c <= '\uFDFF' or '\uFE70' <= c <= '\uFEFC') else c for c in text)
+    if 'ی' in text:
+        text = re.sub('ی(?![%s])' % AR, 'ى', text).replace('ی', 'ي')
+    return text.replace('ک', 'ك')
 
 
 def _pat(word):
+    word = _MARKS_RX.sub('', word)
     out = []
     for ch in word:
-        if ch in 'أإآا':
+        if ch in 'أإآاٱ':
             out.append(_ALEF)
-        elif ch == ' ':
+        elif ch.isspace():
             out.append(r'\s+')
-        elif ch in 'ةه':
-            out.append('[ةه]')
+            continue
+        elif ch in _CLASS:
+            out.append(_CLASS[ch])
         else:
             out.append(re.escape(ch))
+        out.append(MARKS)
     return ''.join(out)
 
 
@@ -140,6 +176,11 @@ def _compile(e):
         rx2 = re.compile('(?<![%s])((?:و|ف)?)لل(%s)(?![%s])' % (AR, _pat(w[2:]), AR))
         out.append((rx2, lambda m: m.group(1) + ('لل' + rcore if r.startswith('ال') else 'ل' + r)))
     return out, [re.compile(_pat(x)) for x in e['except']]
+
+
+def signature(entries):
+    """one key per rule, to know which rules a report already had applied"""
+    return sorted({e['wrong'] + '\u2192' + e['right'] for e in entries if e.get('wrong') and e.get('right') and e['wrong'] != e['right']})
 
 
 class Matcher:

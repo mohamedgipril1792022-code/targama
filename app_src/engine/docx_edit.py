@@ -664,6 +664,31 @@ class Editor:
         for t in ('sz', 'szCs'):
             self._rpr_put(rp, rp.makeelement(W(t), {W('val'): str(hp)}))
 
+    def fix_letters(self, headers=True):
+        """Farsi yeh/keheh and presentation forms (from PDF text) -> ordinary Arabic letters, without colour:
+        they look the same in Word but the dictionary and Ctrl+F missed them (نسخة ٥١). -> paragraphs changed"""
+        from .dictionary import letters
+        n = 0
+        for p in self.all_pars(headers):
+            ts = [t for t in p.iter(W('t')) if t.text]
+            full = ''.join(t.text for t in ts)
+            if not full or letters(full) == full:
+                continue
+            pos = 0
+            for t in ts:
+                L = len(t.text)
+                if 'ی' in t.text:                    # final or not: decided on the whole paragraph's text
+                    chars = list(t.text)
+                    for i, c in enumerate(chars):
+                        if c == 'ی':
+                            nxt = full[pos + i + 1:pos + i + 2]
+                            chars[i] = 'ي' if nxt and letters(nxt) != ' ' and ('\u0621' <= nxt <= '\u06FF') and nxt not in '\u064B\u064C\u064D\u064E\u064F\u0650\u0651\u0652\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669\u060C\u061B\u061F' else 'ى'
+                    t.text = ''.join(chars)
+                pos += L
+                t.text = letters(t.text)
+            n += 1
+        return n
+
     def apply_dictionary(self, fn, headers=True):
         """fn(text) -> corrected text. Changed words only get yellow; positions are exact."""
         n = 0

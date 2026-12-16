@@ -17,7 +17,7 @@ button.main{background:var(--ac);color:var(--acf)}button.del{border-color:var(--
 mark{background:var(--y);color:inherit}#tout{margin-top:8px;font-size:1.05rem}
 </style></head><body><main>
 <h1>القاموس</h1>
-<p class="s">كل كلمة هنا بتتصلح أوتوماتيك في كل تقرير بعد الترجمة، وبتتظلل أصفر. اكتب الكلمة من غير «ال» والبرنامج يظبط الأصول وبالأصول وللأصول ووأصول لوحده.
+<p class="s">كل كلمة هنا بتتصلح أوتوماتيك في كل تقرير بعد الترجمة، وبتتظلل أصفر. ولو ضفت كلمة بعد ما التقرير اتعمل، بتتصلح فيه لوحدها أول ما تفتح مراجعته (وملف الورد مقفول). ى وي زي بعض هنا. اكتب الكلمة من غير «ال» والبرنامج يظبط الأصول وبالأصول وللأصول ووأصول لوحده.
 عمود الإنجليزي بيتبعت للنموذج عشان يترجم بالكلمة الصح من الأول. الاستثناءات: عبارات الكلمة ماتتغيرش فيها، افصل بينها بفاصلة.</p>
 <div class="card"><div class="row"><input id="q" placeholder="بحث..." style="flex:1;min-width:200px"><button class="main" id="add">+ إضافة كلمة</button><span id="st"></span></div></div>
 <div class="card"><table><thead><tr><th>الغلط</th><th>الصح</th><th>الإنجليزي (اختياري)</th><th>استثناءات (اختياري)</th><th></th></tr></thead><tbody id="tb"></tbody></table></div>
@@ -41,7 +41,9 @@ function draw(){const q=$('q').value.trim();$('tb').innerHTML='';
     tr.querySelector('.del').onclick=()=>{if(confirm('أحذف «'+(e.wrong||e.en)+' ← '+e.right+'»؟')){E.splice(i,1);draw();save()}};
     $('tb').appendChild(tr)})}
 function later(){$('st').textContent='...';clearTimeout(T);T=setTimeout(save,700)}
-async function save(){const r=await (await fetch('/dict',{method:'POST',body:JSON.stringify({entries:E})})).json();$('st').textContent=r.ok?'✓ اتحفظ ('+r.count+' كلمة)':'✗ '+r.error}
+async function save(again){let r;try{r=await (await fetch('/dict',{method:'POST',body:JSON.stringify({entries:E})})).json()}catch(e){r={ok:false,error:'الاتصال بالبرنامج اتقطع'}}
+  if(!r.ok&&!again){$('st').textContent='... بحاول أحفظ تاني';setTimeout(()=>save(true),1200);return}
+  $('st').textContent=r.ok?'✓ اتحفظ ('+r.count+' كلمة)':'✗ ما اتحفظش: '+r.error}
 $('add').onclick=()=>{E.unshift({wrong:'',right:'',en:'',except:[]});$('q').value='';draw();$('tb').querySelector('input').focus()};
 $('q').oninput=draw;
 $('tbtn').onclick=async()=>{const r=await (await fetch('/dict/test',{method:'POST',body:JSON.stringify({text:$('tin').value})})).json();
