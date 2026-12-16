@@ -8,7 +8,7 @@ The Word file must be saved and closed; a copy is kept first in .targama\\قبل
 import difflib, html as H, os, re, shutil
 
 from .docx_edit import Editor, W
-from . import dictionary
+from . import dictionary, encheck
 
 TAG = re.compile(r'(<[^>]+>)')
 
@@ -102,21 +102,24 @@ def _html_apply(h, fn):
     return ''.join(out), changed
 
 
-def dict_apply(path, wrong, right, items, apply):
-    """-> {'count': places in the Word file, 'items': items changed}; with apply the file and items are changed"""
+def dict_apply(path, wrong, right, items, apply, f=None, held=None):
+    """-> {'count': places in the Word file, 'items': items changed}; with apply the file and items are changed.
+    f / held (نسخة ٥٢): places where the change would not agree with the English are left and listed in held"""
+    held = [] if held is None else held
     m = dictionary.Matcher([{'wrong': wrong, 'right': right, 'en': '', 'except': []}])
+    ma = encheck.guard(m.apply, f, held)
     E = Editor(path)
     n = 0
     for p in E.all_pars(True):
         t = dictionary.letters(E.text(p))
         if t.strip():
-            nt = m.apply(t)
+            nt = ma(t)
             if nt != t:
                 n += _wordcount(t, nt)
     ni = 0
     def fn(t):
         t2 = dictionary.letters(t)
-        nt = m.apply(t2)
+        nt = ma(t2)
         return nt if nt != t2 else t
     for it in items:
         h, c = _html_apply(it.get('html', ''), fn)
@@ -127,19 +130,20 @@ def dict_apply(path, wrong, right, items, apply):
     if apply and n:
         _check_closed(path); _backup(path)
         E.fix_letters()
-        E.apply_dictionary(m.apply)
+        E.apply_dictionary(ma)
         _save(E, path)
     return {'count': n, 'items': ni}
 
 
-def items_apply(r, rules):
+def items_apply(r, rules, f=None, held=None):
     """نسخة ٥٢: the dictionary rules on the review screen's items only (when Word has the file open, the screen
     still changes at once; the Word file gets them when it is closed). -> items changed"""
     m = dictionary.Matcher(rules)
+    ma = encheck.guard(m.apply, f, [] if held is None else held)
 
     def fn(t):
         t2 = dictionary.letters(t)
-        nt = m.apply(t2)
+        nt = ma(t2)
         return nt if nt != t2 else t
     n = 0
     for it in r.get('items', []):
@@ -147,6 +151,47 @@ def items_apply(r, rules):
         if c:
             it['html'] = h; n += 1
     return n
+
+
+def en_facts(path, r):
+    """what the English report says (نسخة ٥٢), kept in the review file; older reviews read it once from the PDF"""
+    if 'en' in r:
+        return r['en']
+    f = {}
+    try:
+        pdf = os.path.join(os.path.dirname(path), os.path.basename(r.get('pdf') or ''))
+        if r.get('pdf') and os.path.exists(pdf):
+            from .engine import pdf_pages
+            f = encheck.facts(pdf_pages(pdf))
+    except Exception:
+        f = {}
+    r['en'] = f
+    return f
+
+
+def add_held(r, held):
+    """changes held back because they don't agree with the English -> review items «مستنية موافقتك» (no doubles)"""
+    have = {(it['held']['old'], it['held']['new']) for it in r.get('items', []) if it.get('held')}
+    new = [h for h in held if (h['old'], h['new']) not in have]
+    if not new:
+        return 0
+    nid = max([int(it.get('id', 0)) for it in r.get('items', [])] + [-1]) + 1
+    r.setdefault('items', []).extend(encheck.held_items(new, nid))
+    return len(new)
+
+
+def held_apply(path, it):
+    """he agreed: the held change is put in the Word file (changed words yellow) -> new item html"""
+    from .engine import _runs_html
+    _check_closed(path); _backup(path)
+    E = Editor(path)
+    p, _ = find_par(E, it['held']['old'])
+    if p is None:
+        raise RuntimeError('ما لقيتش الفقرة دي في ملف الورد (يمكن اتعدلت).')
+    E.set_par(p, it['held']['new'])
+    h = _runs_html(E, p)
+    _save(E, path)
+    return h
 
 
 def _norm(t):
@@ -223,19 +268,21 @@ def auto_pending(path, r):
     his approved wording almost word for word. -> {'dict': places, 'rules': [...], 'phrases': [(item, phrase)]}"""
     from . import phrases
     ents = dictionary.load()
+    f = en_facts(path, r)
+    held = []
     done = set(r.get('dict_applied') or [])
     new_rules = [e for e in ents if e.get('wrong') and e['wrong'] != e['right']
                  and (e['wrong'] + '\u2192' + e['right']) not in done]
     n = 0
     E = None
     if new_rules:
-        m = dictionary.Matcher(new_rules)
+        m = encheck.guard(dictionary.Matcher(new_rules).apply, f, held)
         E = Editor(path)
         for p in E.all_pars(True):
             t = E.text(p)
             if t.strip():
                 t2 = dictionary.letters(t)
-                nt = m.apply(t2, any(x.tag == W('tbl') for x in p.iterancestors()))
+                nt = m(t2, any(x.tag == W('tbl') for x in p.iterancestors()))
                 if nt != t2:
                     n += _wordcount(t2, nt)
     ph = []
@@ -243,10 +290,14 @@ def auto_pending(path, r):
     for it in r.get('items', []):
         if it.get('kind') not in ('edit', 'new') or it.get('id') in seen or r.get('done', {}).get(str(it.get('id'))):
             continue
-        a = phrases.auto(_plain(it))
+        plain = _plain(it)
+        a = phrases.auto(plain)
         if a:
+            new = _norm(same_numbers(a, plain))
+            if encheck.guard(lambda x, _=None: new, f, held, 'صياغتك المعتمدة')(plain) == plain and new != plain:
+                continue                       # نسخة ٥٢: not the same as the English -> shown to him first
             ph.append((it, a))
-    return {'dict': n, 'rules': new_rules, 'phrases': ph, 'all': dictionary.signature(ents)}
+    return {'dict': n, 'rules': new_rules, 'phrases': ph, 'all': dictionary.signature(ents), 'held': held, 'en': f}
 
 
 def auto_apply(path, r, pend):
@@ -256,13 +307,14 @@ def auto_apply(path, r, pend):
     E = Editor(path)
     E.fix_letters()
     nd = 0
+    held = pend.setdefault('held', [])
     if pend['dict']:
-        m = dictionary.Matcher(pend['rules'])
-        nd = E.apply_dictionary(m.apply)
+        m = encheck.guard(dictionary.Matcher(pend['rules']).apply, pend.get('en'), held)
+        nd = E.apply_dictionary(m)
         for it in r.get('items', []):
             def fn(t, m=m):
                 t2 = dictionary.letters(t)
-                nt = m.apply(t2)
+                nt = m(t2)
                 return nt if nt != t2 else t
             h, c = _html_apply(it.get('html', ''), fn)
             if c:
@@ -280,5 +332,6 @@ def auto_apply(path, r, pend):
         nph += 1
     _save(E, path)
     r['dict_applied'] = pend['all']
+    add_held(r, held)
     r['auto_ph'] = sorted(set(r.get('auto_ph') or []) | {it.get('id') for it, _ in pend['phrases']})
     return {'dict': nd, 'phrases': nph}

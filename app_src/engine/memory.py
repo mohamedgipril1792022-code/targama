@@ -83,7 +83,7 @@ def _refill(cur, before, after):
     return None                                        # numbers moved around: leave it to the user
 
 
-def apply_wording(E, log=print):
+def apply_wording(E, log=print, chk=None):
     """replace paragraphs the user rewrote before; returns count"""
     paras = _load(MEM, {}).get('paras') or {}
     if not paras:
@@ -98,6 +98,8 @@ def apply_wording(E, log=print):
         if not m:
             continue
         new = _refill(t, m['before'], m['after'])
+        if new and chk and new != t:
+            new = chk(t, new)                 # نسخة ٥٢: not the same as the English -> left, shown to him first
         if new and new != t:
             E.set_par(p, new, mode='diff')
             n += 1

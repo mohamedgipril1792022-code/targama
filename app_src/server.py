@@ -1216,11 +1216,15 @@ class Handler(BaseHTTPRequestHandler):
                             try:
                                 live._check_closed(src)
                             except RuntimeError as ex:
-                                ni = live.items_apply(r, [{'wrong': w, 'right': rt, 'en': '', 'except': []}])
+                                held = []
+                                ni = live.items_apply(r, [{'wrong': w, 'right': rt, 'en': '', 'except': []}], live.en_facts(src, r), held)
+                                nh = live.add_held(r, held)
                                 rv_save(d, r)
-                                return self._send(200, {'ok': True, 'locked': True, 'error': str(ex), 'count': 0, 'items': ni,
+                                return self._send(200, {'ok': True, 'locked': True, 'error': str(ex), 'count': 0, 'items': ni, 'held': nh,
                                                         'items_html': {str(it.get('id')): it['html'] for it in r.get('items', [])}})
-                        res = live.dict_apply(src, w, rt, r.get('items', []), bool(q.get('apply')))
+                        held = []
+                        res = live.dict_apply(src, w, rt, r.get('items', []), bool(q.get('apply')), live.en_facts(src, r), held)
+                        res['held'] = live.add_held(r, held) if q.get('apply') else len(held)
                         if q.get('apply'):
                             r['dict_applied'] = sorted(set(r.get('dict_applied') or []) | {w + '\u2192' + rt})
                             rv_save(d, r)
@@ -1246,23 +1250,52 @@ class Handler(BaseHTTPRequestHandler):
                     src = os.path.join(d, os.path.basename(r.get('docx', '')))
                     if not os.path.exists(src):
                         return self._send(200, {'ok': False, 'error': 'ملف الورد مش موجود في الفولدر.'})
+                    had_en = 'en' in r
                     pend = live.auto_pending(src, r)
                     if not pend['dict'] and not pend['phrases']:
-                        if r.get('dict_applied') != pend['all']:
+                        nh = live.add_held(r, pend['held'])
+                        if r.get('dict_applied') != pend['all'] or nh or not had_en:
                             r['dict_applied'] = pend['all']; rv_save(d, r)
-                        return self._send(200, {'ok': True, 'dict': 0, 'phrases': 0})
+                        return self._send(200, {'ok': True, 'dict': 0, 'phrases': 0, 'held': nh})
                     try:
                         live._check_closed(src)
                     except RuntimeError:              # نسخة ٥٢: the screen shows the dictionary words changed anyway
-                        if pend['dict'] and live.items_apply(r, pend['rules']):
-                            rv_save(d, r)
-                        return self._send(200, {'ok': True, 'locked': True, 'dict': pend['dict'], 'phrases': len(pend['phrases']),
+                        if pend['dict']:
+                            live.items_apply(r, pend['rules'], pend['en'], pend['held'])
+                        nh = live.add_held(r, pend['held'])
+                        rv_save(d, r)
+                        return self._send(200, {'ok': True, 'locked': True, 'dict': pend['dict'], 'phrases': len(pend['phrases']), 'held': nh,
                                                 'items': {str(it.get('id')): {'html': it['html'], 'auto_ph': bool(it.get('auto_ph'))}
                                                           for it in r.get('items', [])}})
+                    nh0 = len(r.get('items', []))
                     res = live.auto_apply(src, r, pend)
+                    res['held'] = len(r.get('items', [])) - nh0
                     rv_save(d, r)
                     return self._send(200, dict(res, ok=True, items={str(it.get('id')): {'html': it['html'], 'auto_ph': bool(it.get('auto_ph'))}
                                                                     for it in r.get('items', [])}))
+            except Exception as ex:
+                err(traceback.format_exc())
+                return self._send(200, {'ok': False, 'error': str(ex)})
+        if u.path == '/rv/held':                    # نسخة ٥٢: a change held back (not like the English) — he decides
+            q = self._json(); d = review_dir(q.get('f'))
+            if not d:
+                return self._send(404, {'ok': False, 'error': 'المراجعة مش موجودة'})
+            try:
+                from engine import live
+                with RV_LOCK:
+                    r = rv_load(d)
+                    it = next((x for x in r.get('items', []) if str(x.get('id')) == str(q.get('id')) and x.get('held')), None)
+                    if it is None:
+                        return self._send(200, {'ok': False, 'error': 'البند مش موجود'})
+                    if q.get('apply'):
+                        src = os.path.join(d, os.path.basename(r.get('docx', '')))
+                        it['html'] = live.held_apply(src, it)
+                        it['held']['done'] = 'applied'
+                    else:
+                        it['held']['done'] = 'kept'
+                    r.setdefault('done', {})[str(it['id'])] = True
+                    rv_save(d, r)
+                    return self._send(200, {'ok': True, 'html': it['html'], 'done': it['held']['done']})
             except Exception as ex:
                 err(traceback.format_exc())
                 return self._send(200, {'ok': False, 'error': str(ex)})

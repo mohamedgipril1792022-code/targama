@@ -58,8 +58,13 @@ const grp=k=>({new:'new',newtable:'new',edit:'edit',table:'edit',conflict:'note'
 // نسخة ٥٢: a word added in the dictionary page (another tab) shows here as soon as you come back to this tab
 let afT=0;const afBack=()=>{if(document.visibilityState==='visible'&&D&&Date.now()-afT>2500){afT=Date.now();autofix()}};
 window.addEventListener('focus',afBack);document.addEventListener('visibilitychange',afBack);
+// نسخة ٥٢: changes held back because they are not like the English show as items «مستنية موافقتك»
+async function heldReload(n){const keep=LIST[POS];D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();build();
+  if(keep){const i=LIST.findIndex(x=>x.id===keep.id);if(i>=0){POS=i;show()}}
+  msg('فيه '+n+' تغيير من القاموس أو صياغاتك ما اتعملش لوحده لأنه مش زي التقرير الإنجليزي. هتلاقيه في البنود «مستنية موافقتك».',12000)}
 async function load(){D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();$('ttl').textContent='مراجعة — '+D.title;build(true);autofix()}
 async function autofix(){let a;try{a=await (await fetch('/rv/autofix',{method:'POST',body:JSON.stringify({f:F})})).json()}catch(e){return}
+  if(a.ok&&a.held)await heldReload(a.held);
   const old=document.getElementById('afbox');if(old)old.remove();
   if(!a.ok||(!a.dict&&!a.phrases))return;
   const what=[a.dict?a.dict+' كلمة من القاموس':'',a.phrases?a.phrases+' فقرة بصياغتك المعتمدة':''].filter(Boolean).join(' و');
@@ -79,6 +84,8 @@ function show(){stats();const it=LIST[POS];
   if(!it){$('card').innerHTML='<p style="font-size:1.1rem">'+(D.items.length&&Object.keys(D.done).length>=D.items.length?'✓ خلصت مراجعة كل البنود.':'مفيش بنود هنا.')+'</p>';return}
   let h='<div class="meta"><span class="badge b-'+it.kind+'">'+KIND[it.kind]+'</span>'+(it.chg==='num'?'<span class="badge" title="الكلام زي القالب، الأرقام بس اللي اتغيرت">أرقام بس</span>':it.chg==='std'?'<span class="badge" title="النص ده موجود في تقرير معتمد قبل كده">صياغة معتمدة</span>':'')+(it.auto_ph?'<span class="badge" style="background:var(--g)" title="البند كان نفس صياغتك المعتمدة تقريباً حرفياً، فاتحطت لوحدها والأرقام بتاعة التقرير ده">صياغتك المعتمدة اتحطت لوحدها</span>':'')+(it.title?'<span class="sec">'+esc(it.title)+'</span>':'')+(it.page?'<span class="sec">· '+(it.src==='cr'?'السجل':'التقرير')+' ص '+it.page+'</span>':'')+(D.done[it.id]?'<span class="done-tag">✓ اتراجع</span>':'')+'</div>';
   h+='<div class="ar">'+it.html+'</div>';
+  if(it.held&&!it.held.done)h+='<div style="margin:.5em 0;padding:.5em .7em;border:1px dashed var(--ac);border-radius:8px"><div><b>الفقرة دلوقتي:</b></div><div class="ar" style="font-size:18px">'+esc(it.held.old)+'</div><div style="margin-top:.4em"><b>كانت هتبقى:</b></div><div class="ar" style="font-size:18px">'+esc(it.held.new)+'</div><div style="margin-top:.5em"><button type="button" id="hldy" style="padding:3px 12px;border:0;border-radius:6px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer">غيّرها برضه</button> <button type="button" id="hldn" style="padding:3px 12px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--fg);cursor:pointer">سيبها زي ما هي</button></div></div>';
+  else if(it.held)h+='<p style="color:var(--ac)">'+(it.held.done==='applied'?'✓ اتغيّرت في ملف الورد بموافقتك.':'✓ اتسابت زي ما هي.')+'</p>';
   if(it.phr)h+='<div style="margin:.5em 0;padding:.5em .7em;border:1px dashed var(--ac);border-radius:8px"><b>صياغتك المعتمدة الأقرب ('+it.phr_sim+'٪):</b><div style="margin:.3em 0">'+esc(it.phr)+'</div><button type="button" id="phput" style="padding:3px 12px;border:0;border-radius:6px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer">حط صياغتي مكان البند</button> <button type="button" id="phcp" style="padding:2px 10px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">نسخ بس</button> <small>(بتتحط في ملف الورد وقدامك هنا، والأرقام والتواريخ بتفضل بتاعة التقرير ده)</small></div>';
   if(it.before)h+='<details><summary>النص في القالب قبل التعديل</summary><div class="ar">'+esc(it.before)+'</div></details>';
   $('card').innerHTML=h;$('card').scrollTop=0;
@@ -86,6 +93,11 @@ function show(){stats();const it=LIST[POS];
     let a;try{a=await (await fetch('/rv/phraselive',{method:'POST',body:JSON.stringify({f:F,id:it.id,text:it.phr,nums:true})})).json()}catch(e){a={ok:false,error:'الاتصال اتقطع'}}
     if(!a.ok){pp.disabled=false;pp.textContent='حط صياغتي مكان البند';msg('✗ '+a.error,9000);return}
     it.html=a.html;delete it.phr;show();msg('✓ صياغتك اتحطت مكان البند في ملف الورد (التغيير متعلّم بالأصفر).',7000)};
+  const hy=document.getElementById('hldy'),hn=document.getElementById('hldn');
+  const hd=async ap=>{hy.disabled=hn.disabled=true;let a;try{a=await (await fetch('/rv/held',{method:'POST',body:JSON.stringify({f:F,id:it.id,apply:ap})})).json()}catch(e){a={ok:false,error:'الاتصال اتقطع'}}
+    if(!a.ok){hy.disabled=hn.disabled=false;msg('✗ '+a.error,9000);return}
+    it.html=a.html;it.held.done=a.done;D.done[it.id]=true;show();msg(ap?'✓ اتغيّرت في ملف الورد (متعلّمة بالأصفر).':'✓ اتسابت زي ما هي.',6000)};
+  if(hy){hy.onclick=()=>hd(true);hn.onclick=()=>hd(false)}
   const pc=document.getElementById('phcp');if(pc)pc.onclick=async()=>{try{await navigator.clipboard.writeText(it.phr);pc.textContent='✓ اتنسخت'}catch(e){pc.textContent='النسخ مش متاح'}};
   if(it.page){$('nopage').style.display='none';const src=it.src==='cr'?'cr':'pdf';
     if(src!==CUR_SRC||it.page!==CUR_PAGE){$('pdf').src='/rv/pdf?f='+encodeURIComponent(F)+'&src='+src+'&p='+it.page+'#page='+it.page+'&view=FitH';CUR_SRC=src;CUR_PAGE=it.page}}
@@ -140,8 +152,9 @@ $('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
   if(!j.ok){msg('✗ '+j.error);return}
   const L=async a=>{try{return await (await fetch('/rv/dictlive',{method:'POST',body:JSON.stringify({f:F,wrong:w,right:r,apply:a})})).json()}catch(e){return {ok:false,error:'الاتصال اتقطع'}}};
   const c=await L(false);
-  if(!c.ok||!c.count){msg('✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية'+(c.ok?' (مش موجودة في التقرير ده)':''));return}
+  if(!c.ok||(!c.count&&!c.held)){msg('✓ اتضافت للقاموس، وهتتطبق في التقارير الجاية'+(c.ok?' (مش موجودة في التقرير ده)':''));return}
   const a=await L(true);
+  if(a.ok&&a.held)await heldReload(a.held);
   if(a.ok&&a.locked){D.items.forEach(x=>{const h=a.items_html[String(x.id)];if(h!=null)x.html=h});show();
     msg('✓ اتضافت للقاموس واتغيّرت قدامك هنا. ملف الورد مفتوح، فاحفظه واقفله ودوس «حطّهم دلوقتي» عشان تتغير فيه كمان.',14000);autofix();return}
   if(!a.ok){msg('✓ اتضافت للقاموس. '+a.error+' وهتتحط لوحدها أول ما تفتح المراجعة تاني والملف مقفول.',12000);return}

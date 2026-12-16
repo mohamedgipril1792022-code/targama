@@ -6,7 +6,7 @@ from docx.shared import Pt
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
 from .docx_edit import Editor, W
-from . import repage, pdftext
+from . import repage, pdftext, encheck
 from .llm import LLM, ApiError, parse_json, make as make_llm
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -153,7 +153,7 @@ def _colors(el):
     return cs
 
 
-def auto_phrases(D):
+def auto_phrases(D, en_f=None, held=None):
     """paragraphs that are his approved wording almost word for word -> his wording, numbers from this report"""
     from . import phrases
     from .live import same_numbers
@@ -172,6 +172,9 @@ def auto_phrases(D):
         if not a:
             continue
         new = ' '.join(same_numbers(a, t).split())
+        if en_f and held is not None and new != t:      # نسخة ٥٢: not the same as the English -> shown to him first
+            if encheck.guard(lambda x, _=None: new, en_f, held, 'صياغتك المعتمدة')(t) == t:
+                continue
         if new != t:
             E.set_par(p, new, mode='diff')
             D.auto_ph.add(p)
@@ -909,19 +912,23 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         fix_header_units(E)
 
         # ---- 5) fixed wording, brackets ----
+        en_f = encheck.facts(pages if has_text(pages) else [])   # نسخة ٥٢: what the English says, to hold back changes that disagree
+        held = []
         E.fix_letters()                        # ی / ک from the PDFs -> ي / ى / ك, so the dictionary finds them (نسخة ٥١)
         try:                                   # paragraphs the user rewrote in earlier reports
             from . import memory
-            memory.apply_wording(E, log)
+            memory.apply_wording(E, log, chk=lambda o, n: encheck.guard(lambda t, _=None: n, en_f, held, 'صياغتك المحفوظة')(o))
         except Exception as ex:
             log('تنبيه: الصياغات المحفوظة ما اتطبقتش (%s).' % ex)
         try:                                   # his approved wording, put in by itself when it is the same paragraph (نسخة ٥١)
-            nph = auto_phrases(D)
+            nph = auto_phrases(D, en_f, held)
             if nph:
                 log('صياغاتك المعتمدة: اتحطت لوحدها مكان %d فقرة (متعلّمة بالأصفر).' % nph)
         except Exception as ex:
             log('تنبيه: الصياغات المعتمدة ما اتحطتش لوحدها (%s).' % ex)
-        n1 = E.apply_dictionary(matcher.apply)
+        n1 = E.apply_dictionary(encheck.guard(matcher.apply, en_f, held))
+        if held:
+            log('%d تغيير من القاموس/صياغاتك ما اتعملش لوحده لأنه مش زي التقرير الإنجليزي — هتلاقيه في المراجعة «مستنية موافقتك».' % len(held))
         try:                                   # «عن الفترة» where the English says «for the year» (نسخة ٥١)
             npf = period_fix(E, pages if has_text(pages) else [])
             if npf:
@@ -1052,7 +1059,7 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         seen_ = set(); flags = [x for x in flags if not (x['text'] in seen_ or seen_.add(x['text']))]
         write_report(rep_path, base, conf_notes, flags, E.deleted, E.deleted_rows)
         try:
-            items = review + [dict(kind='conflict', title='فرق أرقام PDF / إكسيل', html=esc(c['text']), page=c.get('page'), src=c.get('src') or 'pdf') for c in conf_notes] \
+            items = review + encheck.held_items(held, 0) + [dict(kind='conflict', title='فرق أرقام PDF / إكسيل', html=esc(c['text']), page=c.get('page'), src=c.get('src') or 'pdf') for c in conf_notes] \
                 + [dict(kind='flag', title='ملاحظة', html=esc(f['text']), page=f.get('page'), src=f.get('src') or 'pdf') for f in flags] \
                 + [dict(kind='deleted', title='فقرة محذوفة من القالب', html=esc(t) + ' …', page=None, src=None) for t in E.deleted] \
                 + [dict(kind='deleted', title='صف/جدول محذوف من القالب', html=esc(t), page=None, src=None) for t in E.deleted_rows]
@@ -1061,7 +1068,7 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
             json.dump({'title': base, 'docx': os.path.basename(out_path), 'notes': os.path.basename(rep_path),
                        'pdf': os.path.basename(pdf_path), 'cr': os.path.basename(cr_path), 'items': items, 'done': {},
                        'company': {'name_ar': (rg or {}).get('name_ar') or '', 'cr': (rg or {}).get('cr_number') or ''},
-                       'dict_applied': dictionary.signature(dict_entries), 'auto_ph': [it['id'] for it in items if it.get('auto_ph')]},
+                       'dict_applied': dictionary.signature(dict_entries), 'en': en_f, 'auto_ph': [it['id'] for it in items if it.get('auto_ph')]},
                       open(os.path.join(out_dir, 'مراجعة.json'), 'w', encoding='utf-8'), ensure_ascii=False)
         except Exception:
             log('تعذّر حفظ بيانات المراجعة: ' + traceback.format_exc()[-300:])
