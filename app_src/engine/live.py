@@ -194,6 +194,79 @@ def held_apply(path, it):
     return h
 
 
+def _item_lines(h):
+    """an item's html -> its lines in order (table: cell by cell, row by row; <br> splits a cell)"""
+    lines = []
+    if '<table' in h:
+        for cell in re.findall(r'<td>(.*?)</td>', h, re.S):
+            lines += [_norm(H.unescape(TAG.sub('', x))) for x in re.split(r'<br\s*/?>', cell)]
+    else:
+        lines = [_norm(H.unescape(TAG.sub('', h)))]
+    return lines
+
+
+def _table_pars(tbl):
+    return [p for tr in Editor.rows(tbl) for tc in Editor.tcs(tr) for p in tc.findall(W('p'))]
+
+
+def word_fix(path, it, li, line, k, old, new):
+    """نسخة ٥٤: he clicked a highlighted word on the review screen and wrote the right one.
+    li: line of the item, line: its text, k: which «old» in that line. The Word paragraph is found, that one
+    word is changed (highlighted yellow), the file saved. -> the item's new html"""
+    from .engine import _runs_html
+    old, new, line = (old or '').strip(), ' '.join((new or '').split()), _norm(line)
+    if not old or not new or old == new:
+        raise RuntimeError('اكتب الكلمة الصح.')
+    _check_closed(path)
+    E = Editor(path)
+    p = tbl = None
+    h = it.get('html', '')
+    if '<table' in h:
+        want = _item_lines(h)
+        best, br = None, 0.0
+        for t in E.body.iter(W('tbl')):
+            if any(x.tag == W('tbl') for x in t.iterancestors()):
+                continue
+            got = [_norm(E.text(x)) for x in _table_pars(t)]
+            if got == want:
+                best, br = t, 1.0; break
+            if abs(len(got) - len(want)) <= max(3, len(want) // 4):
+                r = difflib.SequenceMatcher(None, '\n'.join(got), '\n'.join(want), autojunk=False).ratio()
+                if r > br:
+                    best, br = t, r
+        if best is None or br < 0.8:
+            raise RuntimeError('ما لقيتش الجدول ده في ملف الورد (يمكن اتعدل).')
+        tbl = best
+        ps = _table_pars(tbl)
+        if li < len(ps) and _norm(E.text(ps[li])) == line:
+            p = ps[li]
+        else:
+            same = [x for x in ps if _norm(E.text(x)) == line]
+            p = same[0] if len(same) == 1 else None
+    else:
+        p, _ = find_par(E, line)
+    if p is None:
+        raise RuntimeError('ما لقيتش السطر ده في ملف الورد (يمكن اتعدل).')
+    full = ''.join(t.text or '' for t in p.iter(W('t')))
+    pos, n = -1, -1
+    while n < k:
+        pos = full.find(old, pos + 1)
+        if pos < 0:
+            break
+        n += 1
+    if pos < 0:
+        raise RuntimeError('الكلمة «%s» مش موجودة في السطر ده في ملف الورد.' % old)
+    _backup(path)
+    E.sub_in_par(p, old, new, start=pos)
+    _save(E, path)
+    if tbl is None:
+        return _runs_html(E, p)
+    rows = []
+    for tr in E.rows(tbl):
+        rows.append('<tr>%s</tr>' % ''.join('<td>%s</td>' % '<br>'.join(_runs_html(E, x) for x in tc.findall(W('p'))) for tc in E.tcs(tr)))
+    return '<table>%s</table>' % ''.join(rows)
+
+
 def _norm(t):
     return ' '.join((t or '').split())
 

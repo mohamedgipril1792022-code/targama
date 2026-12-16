@@ -88,7 +88,7 @@ function show(){stats();const it=LIST[POS];
   else if(it.held)h+='<p style="color:var(--ac)">'+(it.held.done==='applied'?'✓ اتغيّرت في ملف الورد بموافقتك.':'✓ اتسابت زي ما هي.')+'</p>';
   if(it.phr)h+='<div style="margin:.5em 0;padding:.5em .7em;border:1px dashed var(--ac);border-radius:8px"><b>صياغتك المعتمدة الأقرب ('+it.phr_sim+'٪):</b><div style="margin:.3em 0">'+esc(it.phr)+'</div><button type="button" id="phput" style="padding:3px 12px;border:0;border-radius:6px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer">حط صياغتي مكان البند</button> <button type="button" id="phcp" style="padding:2px 10px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">نسخ بس</button> <small>(بتتحط في ملف الورد وقدامك هنا، والأرقام والتواريخ بتفضل بتاعة التقرير ده)</small></div>';
   if(it.before)h+='<details><summary>النص في القالب قبل التعديل</summary><div class="ar">'+esc(it.before)+'</div></details>';
-  $('card').innerHTML=h;$('card').scrollTop=0;
+  $('card').innerHTML=h;$('card').scrollTop=0;wordFix(it);
   const pp=document.getElementById('phput');if(pp)pp.onclick=async()=>{pp.disabled=true;pp.textContent='جاري...';
     let a;try{a=await (await fetch('/rv/phraselive',{method:'POST',body:JSON.stringify({f:F,id:it.id,text:it.phr,nums:true})})).json()}catch(e){a={ok:false,error:'الاتصال اتقطع'}}
     if(!a.ok){pp.disabled=false;pp.textContent='حط صياغتي مكان البند';msg('✗ '+a.error,9000);return}
@@ -102,6 +102,32 @@ function show(){stats();const it=LIST[POS];
   if(it.page){$('nopage').style.display='none';const src=it.src==='cr'?'cr':'pdf';
     if(src!==CUR_SRC||it.page!==CUR_PAGE){$('pdf').src='/rv/pdf?f='+encodeURIComponent(F)+'&src='+src+'&p='+it.page+'#page='+it.page+'&view=FitH';CUR_SRC=src;CUR_PAGE=it.page}}
   else $('nopage').style.display='flex'}
+// نسخة ٥٤: click a highlighted word and correct it right there (saved in the Word file)
+function lineOf(mk,box){const tds=[...box.querySelectorAll('td')],cells=tds.length?tds:[box];let li=0;
+  for(const c of cells){const lines=[['']];let hit=null;
+    const walk=n=>{for(const x of n.childNodes){if(x.nodeName==='BR'){lines.push(['']);continue}
+      if(x===mk)hit={li:lines.length-1,off:lines[lines.length-1][0].length};
+      if(x.nodeType===3)lines[lines.length-1][0]+=x.textContent;else walk(x)}};
+    walk(c);if(hit){const line=lines[hit.li][0];return {li:li+hit.li,line,off:hit.off}}li+=lines.length}
+  return null}
+function wordFix(it){const box=$('card').querySelector('.ar');if(!box)return;
+  box.querySelectorAll('mark').forEach(mk=>{mk.style.cursor='text';mk.title='دوس على الكلمة وصلّحها هنا';
+    mk.onclick=()=>{if(mk.querySelector('input'))return;const L=lineOf(mk,box);if(!L)return;
+      const old=mk.textContent,k=L.line.slice(0,L.off).split(old).length-1;
+      const inp=document.createElement('input');inp.value=old;inp.dir='rtl';
+      inp.style.cssText='font:inherit;width:'+Math.max(4,old.length+3)+'ch;padding:0 4px;border:2px solid var(--ac);border-radius:6px;background:var(--card);color:var(--fg)';
+      mk.textContent='';mk.appendChild(inp);inp.focus();inp.select();let busy=false;
+      const back=()=>{mk.textContent=old};
+      const save=async()=>{const nw=inp.value.trim();if(busy)return;if(!nw||nw===old){back();return}busy=true;inp.disabled=true;
+        let a;try{a=await (await fetch('/rv/wordfix',{method:'POST',body:JSON.stringify({f:F,id:it.id,li:L.li,line:L.line,k,old,new:nw})})).json()}catch(e){a={ok:false,error:'الاتصال اتقطع'}}
+        if(!a.ok){back();msg('✗ '+a.error,9000);return}
+        it.html=a.html;show();msg('✓ «'+old+'» بقت «'+nw+'» في ملف الورد (متعلّمة بالأصفر).',6000);
+        const g=document.createElement('div');g.style.cssText='margin:.5em 0;display:flex;gap:8px;align-items:center;flex-wrap:wrap';
+        g.innerHTML='<span>«'+esc(old)+'» ← «'+esc(nw)+'»</span><button type="button" style="padding:3px 12px;border:0;border-radius:6px;background:var(--ac);color:#fff;font-weight:600;cursor:pointer">عمّمها في القاموس</button><span class="s">(تتغير في التقرير كله وفي التقارير الجاية)</span>';
+        const bx=$('card').querySelector('.ar');if(bx)bx.after(g);
+        g.querySelector('button').onclick=async()=>{g.querySelector('button').disabled=true;await dictAdd(old,nw);g.remove()}};
+      inp.onkeydown=e=>{e.stopPropagation();if(e.key==='Enter'){e.preventDefault();save()}else if(e.key==='Escape'){busy=true;back()}};
+      inp.onblur=()=>{if(!busy)save()}}})}
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function go(d){if(!LIST.length)return;POS=Math.min(LIST.length-1,Math.max(0,POS+d));show()}
 async function ok(){const it=LIST[POS];if(!it)return;D.done[it.id]=true;
@@ -148,6 +174,8 @@ function learnBox(S){const old=document.getElementById('learn');if(old)old.remov
 $('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
   const w=prompt('الكلمة الغلط (حدّدها بالماوس قبل ما تدوس، أو اكتبها):',sel);if(!w||!w.trim())return;
   const r=prompt('الصح بدل «'+w.trim()+'»:','');if(!r||!r.trim())return;
+  dictAdd(w,r)};
+async function dictAdd(w,r){
   const j=await (await fetch('/dict/add',{method:'POST',body:JSON.stringify({wrong:w,right:r})})).json();
   if(!j.ok){msg('✗ '+j.error);return}
   const L=async a=>{try{return await (await fetch('/rv/dictlive',{method:'POST',body:JSON.stringify({f:F,wrong:w,right:r,apply:a})})).json()}catch(e){return {ok:false,error:'الاتصال اتقطع'}}};
@@ -159,7 +187,7 @@ $('adddict').onclick=async()=>{const sel=(window.getSelection()+'').trim();
     msg('✓ اتضافت للقاموس واتغيّرت قدامك هنا. ملف الورد مفتوح، فاحفظه واقفله ودوس «حطّهم دلوقتي» عشان تتغير فيه كمان.',14000);autofix();return}
   if(!a.ok){msg('✓ اتضافت للقاموس. '+a.error+' وهتتحط لوحدها أول ما تفتح المراجعة تاني والملف مقفول.',12000);return}
   D.items.forEach(x=>{const h=a.items_html[String(x.id)];if(h!=null)x.html=h});show();
-  msg('✓ اتغيّرت في '+a.count+' مكان في ملف الورد (متعلّمة بالأصفر)، واتضافت للقاموس.',7000)};
+  msg('✓ اتغيّرت في '+a.count+' مكان في ملف الورد (متعلّمة بالأصفر)، واتضافت للقاموس.',7000)}
 function msg(t,ms){$('copied').textContent=t;clearTimeout(msg.t);msg.t=setTimeout(()=>$('copied').textContent='',ms||5000)}
 $('addph').onclick=()=>{const sel=(window.getSelection()+'').trim(),it=LIST[POS],whole=!sel;
   const tx=sel||(it?(new DOMParser().parseFromString(it.html||'','text/html').body.textContent||'').replace(/\s+/g,' ').trim():'');
