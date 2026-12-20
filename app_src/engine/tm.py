@@ -15,12 +15,16 @@ How a run uses it:
   - E12 in the memory but not in the template: "[E12 ✓] «first words…»" — Claude writes "text":"=E12"
         and the program puts the saved Arabic itself (Claude doesn't write the translation).
   - everything else is sent in full, as before.
+نسخة ٥٧ — two more ways to find a saved paragraph, after the exact one:
+  - the same text where only the spaces differ (some PDFs lose the spaces between words);
+  - "slots" in tm.json: the same text where only the company name, dates, years and amounts differ (slots.py).
+    The program puts this report's values in the saved Arabic.
 How it fills: Claude marks each edit/insert with "en":["E12"] and lists unchanged template paragraphs in
 "same":{"P34":["E12"]}. Those pairs are kept with the report (.targama/tm_pending.json) and enter the memory
 only from the report you deliver (تسليم نهائي) or the approved final (علّمه من المعتمدة) — with your corrections."""
 import datetime, difflib, json, os, re
 
-from . import memory
+from . import memory, slots
 
 BASE = memory.BASE
 TM = os.path.join(BASE, 'tm.json')
@@ -41,16 +45,26 @@ def ar_norm(t):
     return ' '.join((t or '').split())
 
 
+def _ar_same(t):
+    """to find the saved Arabic in the template: tatweel and the space before a mark don't count"""
+    return re.sub(r'\s+([.,،:؛;)])', r'\1', ar_norm(t).replace('ـ', ''))
+
+
 def load():
     return memory._load(TM, {'items': {}}).get('items') or {}
 
 
+def load_slots():
+    return memory._load(TM, {}).get('slots') or {}
+
+
 def count():
-    return len(load())
+    m = memory._load(TM, {})
+    return len(m.get('items') or {}) + len(m.get('slots') or {})
 
 
 def clear():
-    memory._save(TM, {'items': {}})
+    memory._save(TM, {'items': {}, 'slots': {}})
 
 
 def _span_ids(span):
@@ -62,15 +76,17 @@ def prepare(units, template_pars):
     -> plan dict (json-safe, saved with the no-key answers so a resumed run uses the same plan):
        {'same': {span_id: pid}, 'have': {span_id: arabic}, 'ar': {span_id: arabic}, 'spans': {first_id: span_id},
         'skip': [ids inside a span after the first], 'stat': {...}}"""
-    items = load()
-    plan = {'same': {}, 'have': {}, 'spans': {}, 'skip': [], 'stat': {'units': 0, 'same': 0, 'have': 0}}
+    items, slotted = load(), load_slots()
+    squashed = {slots.squash(k): v for k, v in items.items()}
+    co_en = slots.company_en(units)
+    plan = {'same': {}, 'have': {}, 'spans': {}, 'skip': [], 'stat': {'units': 0, 'same': 0, 'have': 0, 'slot': 0}, 'co_en': co_en}
     prose = [u for u in units if u.get('id')]
     plan['stat']['units'] = len(prose)
-    if not items or not prose:
+    if not (items or slotted) or not prose:
         return plan
     by_text = {}
     for pid, t in template_pars:
-        by_text.setdefault(ar_norm(t), []).append(pid)
+        by_text.setdefault(_ar_same(t), []).append(pid)
     used, last_i = set(), -1
     order = {pid: i for i, (pid, _t) in enumerate(template_pars)}
     i = 0
@@ -81,16 +97,24 @@ def prepare(units, template_pars):
             if len(span) < n:
                 continue
             k = key(' '.join(u['text'] for u in span))
-            if len(k.split()) < MIN_WORDS_USE or k not in items:
+            if len(k.split()) < MIN_WORDS_USE and len(k) < 55:      # words may be stuck together
                 continue
-            hit = (span, items[k]['ar'])
-            break
+            e = items.get(k) or squashed.get(slots.squash(k))
+            if e:
+                hit = (span, e['ar'])
+                break
+            sk, vals = slots.skeleton(k, co_en)
+            e = slotted.get(sk)
+            if e:
+                hit = (span, slots.fill(e['ar'], vals))
+                plan['stat']['slot'] += len(span)
+                break
         if not hit:
             i += 1
             continue
         span, ar = hit
         sid = _span_ids(span)
-        cands = [p for p in by_text.get(ar_norm(ar), []) if p not in used]
+        cands = [p for p in by_text.get(_ar_same(ar), []) if p not in used]
         after = [p for p in cands if order[p] > last_i]
         pid = (after or cands or [None])[0]
         if pid:
@@ -149,7 +173,11 @@ def resolve(text, plan):
     if not m:
         return text
     sid = re.sub(r'\s+', '', m.group(1))
-    return ((plan or {}).get('have') or {}).get(sid)
+    ar = ((plan or {}).get('have') or {}).get(sid)
+    if ar and '{CO}' in ar:                    # the company's Arabic name is known only after message 1
+        co = (plan or {}).get('co_ar') or ''
+        return slots.fill(ar, {}, co) if co else None
+    return ar
 
 
 def ref_ids(text):
@@ -158,7 +186,7 @@ def ref_ids(text):
 
 
 # ---------------- pairs of this run -> pending, then -> the memory ----------------
-def save_pending(out_dir, pairs, units, el_text, alive, report=''):
+def save_pending(out_dir, pairs, units, el_text, alive, report='', co_ar=''):
     """pairs: [(['E12', ...], element)]. Kept next to the report until delivery/approval."""
     txt = {u['id']: u['text'] for u in units if u.get('id')}
     seen, rows = set(), []
@@ -175,7 +203,7 @@ def save_pending(out_dir, pairs, units, el_text, alive, report=''):
     d = os.path.join(out_dir, '.targama')
     os.makedirs(d, exist_ok=True)
     with open(os.path.join(d, PENDING), 'w', encoding='utf-8') as f:
-        json.dump({'report': report, 'pairs': rows}, f, ensure_ascii=False)
+        json.dump({'report': report, 'pairs': rows, 'co_en': slots.company_en(units), 'co_ar': co_ar}, f, ensure_ascii=False)
     return len(rows)
 
 
@@ -227,6 +255,9 @@ def learn(final_docx, orig=None, run_dir=None):
         ar = fm.get(i)
         if not ar or '(تتمة)' in ar or not _sizes_fit(p['en'], ar):
             continue
+        sl = slots.make(p['en'], ar, pend.get('co_en') or '', pend.get('co_ar') or '')
+        if sl and slots.TOK.search(sl[0]):
+            mem.setdefault('slots', {})[sl[0]] = {'ar': sl[1], 'date': today, 'src': pend.get('report') or ''}
         old = items.get(p['en'])
         if old and old.get('ar') == ar:
             continue

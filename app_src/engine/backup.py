@@ -93,6 +93,77 @@ def restore(data):
     return summary()
 
 
+PACK = 'targama_pack.json'
+
+
+def merge_pack(data):
+    """«حزمة تعلّم» (نسخة ٥٧): words, approved wordings and fixed paragraphs studied outside the program, ADDED to what is
+    here. Nothing he already has is changed or removed, except a line the pack marks as his own decision ("force"). -> how many of each were new"""
+    from . import dictionary, memory, phrases, tm
+    z = zipfile.ZipFile(io.BytesIO(data))
+    get = lambda n, d: json.loads(z.read(n).decode('utf-8')) if n in z.namelist() else d
+    auto('قبل_الإضافة')
+    out = {}
+    ents, pd = dictionary.load(), get('dictionary.json', {})
+    force = {e['en'].lower(): e for e in pd.get('entries', []) if e.pop('force', None) and e.get('en')}
+    ents = [e for e in ents if e['en'].lower() not in force]        # his written decisions replace the old line
+    for e in ents:                                                  # «مستحقات والتزامات أخرى» stays inside أصول/التزامات rules
+        e['except'] += [x for x in (pd.get('add_except') or {}).get(e['wrong'], []) if x not in e['except']]
+    en = {e['en'].lower() for e in ents if e['en']}
+    wr = {e['wrong'] for e in ents if e['wrong']}
+    new = [e for e in pd.get('entries', [])
+           if not (e.get('wrong') and e['wrong'] in wr) and (e.get('wrong') or e.get('en', '').lower() not in en)]
+    for e in new:
+        if e.get('en', '').lower() in en:
+            e['en'] = ''
+    dictionary.save(ents + new)
+    out['dict'] = len(new)
+    out['phrases'] = phrases.add('\n\n'.join(x['ar'] for x in get('phrases.json', {}).get('items', [])))
+    mem, add, n = memory._load(tm.TM, {'items': {}}), get('tm.json', {}), 0
+    for part in ('items', 'slots'):
+        have = mem.setdefault(part, {})
+        for k, v in (add.get(part) or {}).items():
+            if k not in have:
+                have[k] = v; n += 1
+    memory._save(tm.TM, mem)
+    out['tm'] = n
+    return out
+
+
+def start_over(data):
+    """«ابدأ من جديد بالحزمة» (نسخة ٥٧): what he added (dictionary, approved wordings, translation memory, remembered
+    edits) is removed and the pack takes its place. The program's own base correction rules, the company templates, the
+    library and the keys stay. A full backup is made first; with no backup nothing is removed."""
+    if not is_pack(data):
+        raise RuntimeError('الملف ده مش «حزمة تعلّم» لبرنامج الترجمة.')
+    from . import dictionary
+    json.loads(zipfile.ZipFile(io.BytesIO(data)).read('tm.json').decode('utf-8'))      # readable before removing anything
+    saved = auto('قبل_البدء_من_جديد')
+    if any(os.path.isfile(os.path.join(BASE, f)) for f in FILES) and not (saved and zipfile.is_zipfile(saved)):
+        raise RuntimeError('النسخة الاحتياطية ما اتعملتش، فما اتمسحش حاجة.')
+    try:
+        for f in FILES:
+            p = os.path.join(BASE, f)
+            if os.path.isfile(p):
+                os.remove(p)
+        dictionary.save(dictionary.DEFAULT + dictionary.HOUSE)
+        out = merge_pack(data)
+    except Exception:
+        if saved:
+            with open(saved, 'rb') as fh:
+                restore(fh.read())
+        raise
+    out['saved'] = os.path.basename(saved or '')
+    return out
+
+
+def is_pack(data):
+    try:
+        return PACK in zipfile.ZipFile(io.BytesIO(data)).namelist()
+    except zipfile.BadZipFile:
+        return False
+
+
 def default_dir():
     """OneDrive (when the laptop has it) so the daily copy also leaves the laptop"""
     od = os.environ.get('OneDrive') or os.environ.get('OneDriveConsumer') or os.environ.get('OneDriveCommercial')

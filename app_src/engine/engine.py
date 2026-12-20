@@ -741,6 +741,8 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                     sent = st.get('units', 0) - st.get('same', 0) - st.get('have', 0)
                     log('ذاكرة الترجمة (%d فقرة محفوظة): من %d فقرة إنجليزي، %d زي القالب حرفياً و%d ترجمتها محفوظة — مش هيتبعتوا لـClaude. %d هيتبعتوا.'
                         % (tm.count(), st.get('units', 0), st.get('same', 0), st.get('have', 0), sent))
+                    if st.get('slot'):
+                        log('منهم %d فقرة ثابتة اتغيّر فيها بس اسم الشركة أو التواريخ أو المبالغ، والبرنامج حط الجديد مكانهم.' % st['slot'])
             except Exception as ex:
                 units, tmp = [], None
                 D.tm_plan, D.tm_known = {}, {}
@@ -773,6 +775,10 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
             outline = llm.ask(system, ctx + [{'type': 'text', 'text': outline_q}], 8000)
             if use_batch:
                 bstate['outline'] = outline; bstate['save']()
+        if isinstance(D.tm_plan, dict):
+            nm = ' '.join(str(outline.get('company_new_ar') or '').split())
+            cw_ = company_word(nm) if nm else None
+            D.tm_plan['co_ar'] = cw_(nm) if cw_ else nm
         flags = [item(x, 'cr', 1) for x in reg_flags] + ([word_note] if word_note else []) + list(outline.get('flags') or [])
         by_sid = {s['sid']: s for s in secs}
         plan, used = [], set()
@@ -1043,7 +1049,7 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
         sanitize(E.doc)
         if units:
             try:
-                npend = tm.save_pending(out_dir, D.tm_pairs, units, E.text, lambda el: el.getparent() is not None, base)
+                npend = tm.save_pending(out_dir, D.tm_pairs, units, E.text, lambda el: el.getparent() is not None, base, (D.tm_plan or {}).get('co_ar') or '')
                 if npend:
                     log('ذاكرة الترجمة: %d فقرة من التقرير ده هتتحفظ في الذاكرة لما تدوس «تسليم نهائي» أو «علّمه من المعتمدة».' % npend)
             except Exception as ex:

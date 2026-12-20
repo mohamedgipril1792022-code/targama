@@ -412,7 +412,9 @@ ul{padding-inline-start:1.2em;margin:.3em 0}li{margin:.25em 0;overflow-wrap:anyw
 <div class="row"><a class="dl" href="/dictionary" target="_blank" style="text-align:center;color:var(--ac);border-color:var(--ac);font-weight:600;margin:0">القاموس</a><button class="sec" type="button" id="outdir">فتح فولدر النتائج</button></div>
 <div class="card"><label>اللي البرنامج اتعلّمه</label><div class="s" id="lrn" style="margin:0 0 .5em">...</div>
 <div class="row"><a class="dl" href="/backup" style="text-align:center;margin:0" title="ملف واحد فيه القاموس والصياغات وقوالب الشركات والمكتبة. احفظه على فلاشة أو درايف">⬇ نسخة احتياطية</a>
-<label class="dl" style="text-align:center;margin:0;cursor:pointer" title="يرجّع اللي البرنامج اتعلّمه من ملف نسخة احتياطية">⬆ استرجاع من نسخة<input type="file" id="restore" accept=".zip" hidden></label></div>
+<label class="dl" style="text-align:center;margin:0;cursor:pointer" title="يرجّع اللي البرنامج اتعلّمه من ملف نسخة احتياطية">⬆ استرجاع من نسخة<input type="file" id="restore" accept=".zip" hidden></label>
+<label class="dl" style="text-align:center;margin:0;cursor:pointer" title="يضيف كلمات وصياغات وفقرات ثابتة جديدة على اللي عندك، ومش بيمسح ولا بيغيّر حاجة موجودة">➕ إضافة حزمة تعلّم<input type="file" id="packadd" accept=".zip" hidden></label>
+<label class="dl" style="text-align:center;margin:0;cursor:pointer" title="يمسح القاموس والصياغات والذاكرة اللي عندك ويحط الحزمة مكانهم. القواعد الأساسية وقوالب الشركات والمكتبة بتفضل، ونسخة احتياطية بتتحفظ الأول">↺ ابدأ من جديد بالحزمة<input type="file" id="packnew" accept=".zip" hidden></label></div>
 <div class="s" id="lrnmsg" style="margin:.4em 0 0;font-size:.9rem"></div>
 <div class="s" id="bkd" style="margin:.5em 0 0;font-size:.9rem"></div>
 <div class="row" style="margin-top:.3em"><button class="sec" type="button" id="bkpick" style="margin:0" title="كل يوم البرنامج بيحط نسخة في الفولدر ده لوحده (آخر ٣٠ يوم)">📁 فولدر النسخة اليومية</button><button class="sec" type="button" id="bkoff" style="margin:0" hidden>وقّف النسخة في الفولدر</button></div>
@@ -505,6 +507,15 @@ $('restore').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!
   $('lrnmsg').textContent='جاري الاسترجاع...';
   let r;try{r=await (await fetch('/restore',{method:'POST',body:await f.arrayBuffer()})).json()}catch(x){r={ok:false,error:'الاتصال اتقطع'}}
   $('lrnmsg').textContent=r.ok?'✓ اترجّع: القاموس '+r.dict+' · الصياغات '+r.wording+' · القوالب '+r.templates+' · المكتبة '+r.library:'✗ '+r.error;learned()};
+$('packadd').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  $('lrnmsg').textContent='جاري الإضافة...';
+  let r;try{r=await (await fetch('/pack',{method:'POST',body:await f.arrayBuffer()})).json()}catch(x){r={ok:false,error:'الاتصال اتقطع'}}
+  $('lrnmsg').textContent=r.ok?'✓ اتضاف الجديد بس: القاموس '+r.dict+' · صياغات معتمدة '+r.phrases+' · فقرات ثابتة '+r.tm+'. اللي كان عندك زي ما هو.':'✗ '+r.error;learned()};
+$('packnew').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!confirm('أمسح القاموس والصياغات المعتمدة وذاكرة الترجمة اللي عندك، وأحط «'+f.name+'» مكانهم؟\\nالقواعد الأساسية وقوالب الشركات والمكتبة هتفضل. نسخة احتياطية كاملة بتتحفظ الأول.'))return;
+  $('lrnmsg').textContent='جاري الحفظ ثم البدء من جديد...';
+  let r;try{r=await (await fetch('/packnew',{method:'POST',body:await f.arrayBuffer()})).json()}catch(x){r={ok:false,error:'الاتصال اتقطع'}}
+  $('lrnmsg').textContent=r.ok?'✓ بدأنا من جديد: القاموس '+r.dict+' · صياغات معتمدة '+r.phrases+' · فقرات ثابتة '+r.tm+(r.saved?'. القديم محفوظ في: '+r.saved:''):'✗ '+r.error;learned()};
 $('libadd').onchange=async e=>{const fs=[...e.target.files];e.target.value='';let ok=0,bad=[];
   for(let i=0;i<fs.length;i++){const f=fs[i];$('lrnmsg').textContent='جاري إضافة '+(i+1)+' من '+fs.length+': '+f.name+(f.name.toLowerCase().endsWith('.doc')?' (بيتحوّل في Word)':'')+'...';
     let r;try{r=await (await fetch('/lib/add?name='+encodeURIComponent(f.name),{method:'POST',body:await f.arrayBuffer()})).json()}catch(x){r=null}
@@ -1154,7 +1165,7 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as ex:
                 err(traceback.format_exc())
                 return self._send(200, {'ok': False, 'error': str(ex)})
-        if u.path in ('/restore', '/lib/add'):
+        if u.path in ('/restore', '/pack', '/packnew', '/lib/add'):
             q = parse_qs(u.query)
             n = int(self.headers.get('Content-Length') or 0)
             if n <= 0 or n > 200 * 1024 * 1024:
@@ -1164,6 +1175,16 @@ class Handler(BaseHTTPRequestHandler):
                 if u.path == '/restore':
                     from engine import backup
                     return self._send(200, dict(backup.restore(data), ok=True))
+                if u.path == '/packnew':
+                    from engine import backup
+                    if any(not j.done for j in JOBS.values()):
+                        return self._send(200, {'ok': False, 'error': 'فيه تقرير شغال. استنى لما يخلص.'})
+                    return self._send(200, dict(backup.start_over(data), ok=True))
+                if u.path == '/pack':
+                    from engine import backup
+                    if not backup.is_pack(data):
+                        return self._send(200, {'ok': False, 'error': 'الملف ده مش «حزمة تعلّم» لبرنامج الترجمة.'})
+                    return self._send(200, dict(backup.merge_pack(data), ok=True))
                 from engine import library
                 name = os.path.basename(q.get('name', [''])[0]) or 'تقرير.docx'
                 err('مكتبة المعتمدات: بضيف ' + name)
