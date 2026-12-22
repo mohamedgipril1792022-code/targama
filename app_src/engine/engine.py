@@ -458,6 +458,12 @@ class Doc:
         """the op's text, with "=E12" turned into the saved translation -> (text, english ids) or (None, ids)"""
         from . import tm
         t = str(o.get('text', ''))
+        near = tm.near_ids(t)
+        if near:                                       # "~E12" + "fix": his saved translation with the difference changed
+            text, bad = tm.resolve_near(near, o.get('fix'), getattr(self, 'tm_plan', None))
+            if bad:
+                self.near_bad = getattr(self, 'near_bad', []) + [(bad, (text or '')[:70])]
+            return text, near.split('+')
         ids = tm.ref_ids(t)
         if ids:
             return tm.resolve(t, getattr(self, 'tm_plan', None)), ids
@@ -741,6 +747,8 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                     sent = st.get('units', 0) - st.get('same', 0) - st.get('have', 0)
                     log('ذاكرة الترجمة (%d فقرة محفوظة): من %d فقرة إنجليزي، %d زي القالب حرفياً و%d ترجمتها محفوظة — مش هيتبعتوا لـClaude. %d هيتبعتوا.'
                         % (tm.count(), st.get('units', 0), st.get('same', 0), st.get('have', 0), sent))
+                    if st.get('near'):
+                        log('ومنهم %d فقرة شبه المحفوظ: Claude هيعدّل على ترجمتك المعتمدة بدل ما يترجمها من الأول.' % st['near'])
                     if st.get('slot'):
                         log('منهم %d فقرة ثابتة اتغيّر فيها بس اسم الشركة أو التواريخ أو المبالغ، والبرنامج حط الجديد مكانهم.' % st['slot'])
             except Exception as ex:
@@ -898,12 +906,15 @@ def run(pdf_path, cr_path, xlsx_path, template_path, out_dir, api_key, model, lo
                 for pid_, ids_ in same.items():
                     if pid_ not in D.tm_known:
                         D.tm_pairs.append((_ids(ids_), D.el(pid_)))
-        for sid_, pid_ in (D.tm_plan.get('same') or {}).items():
-            D.tm_pairs.append((sid_.split('+'), D.el(pid_)))
-            for f in (res.get('flags') or []):
+            for f in (res.get('flags') or []):         # every section's notes (before نسخة ٥٨ only the last one's were kept)
                 f = item(f)
                 f['text'] = f'{job[0][:40]}: ' + f['text']
                 flags.append(f)
+        for sid_, pid_ in (D.tm_plan.get('same') or {}).items():
+            D.tm_pairs.append((sid_.split('+'), D.el(pid_)))
+
+        for why_, t_ in getattr(D, 'near_bad', []):
+            flags.append('فقرة شبه المحفوظ اتحطت بترجمتك المعتمدة، بس %s. راجعها على الإنجليزي: «%s…»' % (why_, t_))
 
         # ---- 3b) notes in the PDF's order (the template may have them in another order) ----
         try:

@@ -214,7 +214,8 @@ def make_final(d):
             pass
         try:
             from engine import check
-            probs = [x for x in check.check(dst) if x['lvl'] == 'err']
+            from engine import meaning
+            probs = [x for x in check.check(dst) + meaning.check(d, src) if x['lvl'] == 'err']
             if probs:
                 note = (note + ' ' if note else '') + '⚠ الفحص لقى %d مشكلة مهمة (زي %s). دوس «افحص التقرير» في شاشة المراجعة.' % (len(probs), probs[0]['what'])
         except Exception:
@@ -1372,8 +1373,14 @@ class Handler(BaseHTTPRequestHandler):
                 src = os.path.join(d, os.path.basename(rv_load(d).get('docx', '')))
                 if not os.path.exists(src):
                     return self._send(200, {'ok': False, 'error': 'ملف الورد مش موجود في الفولدر.'})
-                from engine import check
-                return self._send(200, {'ok': True, 'items': check.check(src, os.path.join(d, '.targama', 'original.docx'))})
+                from engine import check, meaning
+                items = check.check(src, os.path.join(d, '.targama', 'original.docx'))
+                try:
+                    items = sorted(meaning.check(d, src) + items, key=lambda x: x['lvl'] != 'err')
+                except Exception as ex:
+                    err(traceback.format_exc())
+                    items.append({'lvl': 'warn', 'what': 'المعنى', 'text': 'فحص المعنى ما اشتغلش (%s).' % ex, 'where': ''})
+                return self._send(200, {'ok': True, 'items': items})
             except Exception as ex:
                 err(traceback.format_exc())
                 return self._send(200, {'ok': False, 'error': 'الفحص ما اشتغلش: %s (لو الملف مفتوح في Word احفظه الأول)' % ex})

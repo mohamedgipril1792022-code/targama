@@ -161,12 +161,12 @@ $('chk').onclick=async()=>{const old=document.getElementById('chkbox');if(old)ol
   let r;try{r=await (await fetch('/rv/check',{method:'POST',body:JSON.stringify({f:F})})).json()}catch(e){r={ok:false,error:'الاتصال اتقطع'}}
   const m=d.querySelector('.m');
   if(!r.ok){m.textContent='✗ '+r.error;return}
-  if(!r.items.length){m.innerHTML='✓ مالقيتش مشاكل. (الفحص بيدوّر على: الترقيم، عمود إيضاح، الهيدرز، Error!، كلمات لازقة، إنجليزي متنسي، أقواس، إجماليات، أرقام القوائم قصاد الإيضاحات)';return}
+  if(!r.items.length){m.innerHTML='✓ مالقيتش مشاكل. (الفحص بيدوّر على: الترقيم، عمود إيضاح، الهيدرز، Error!، كلمات لازقة، إنجليزي متنسي، أقواس، إجماليات، أرقام القوائم قصاد الإيضاحات، ومعنى الفقرات قصاد الإنجليزي)';return}
   const ne=r.items.filter(x=>x.lvl==='err').length;
   m.innerHTML='<p style="margin:.2em 0 .6em">'+(ne?'<b style="color:#b00">'+ne+' مشكلة مهمة</b> و':'')+(r.items.length-ne)+' تنبيه للمراجعة. «نسخ» بينسخ كلام تدوّر عليه في Word (Ctrl+F).</p>'
    +r.items.map((x,i)=>'<div style="border-top:1px solid var(--bd);padding:.45em 0"><span class="badge" style="background:'+(x.lvl==='err'?'var(--r)':'var(--y)')+'">'+esc(x.what)+'</span> '+esc(x.text)
      +(x.where?' <button type="button" data-i="'+i+'" style="padding:0 8px;border:1px solid var(--bd);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">نسخ</button>':'')
-     +(x.find&&itemOf(x.find)?' <button type="button" data-j="'+i+'" style="padding:0 8px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">روح للقائمة</button>':'')
+     +(x.find&&itemOf(x.find)?' <button type="button" data-j="'+i+'" style="padding:0 8px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">'+(x.what==='المعنى'?'روح للبند':'روح للقائمة')+'</button>':'')
      +(x.find2&&x.find2.length&&itemOf(x.find2)?' <button type="button" data-k="'+i+'" style="padding:0 8px;border:1px solid var(--ac);border-radius:6px;background:transparent;color:var(--ac);cursor:pointer">روح للإيضاح</button>':'')+'</div>').join('');
   const jump=parts=>{const it=itemOf(parts);if(!it)return;$('flt').value='all';build();POS=Math.max(0,LIST.findIndex(y=>y.id===it.id));show();d.remove()};
   m.querySelectorAll('[data-j]').forEach(b=>b.onclick=()=>jump(r.items[+b.dataset.j].find));

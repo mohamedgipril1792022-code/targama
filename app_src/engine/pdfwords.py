@@ -15,6 +15,13 @@ def fix_word(t):
     return out
 
 
+def _slanted(c):
+    """a letter of a watermark written across the page («DRAFT»). Text turned by exactly 90° is not one"""
+    m = [abs(x) for x in c.matrix[:4]]
+    k = max(m) or 1
+    return m[0] > .05 * k and m[1] > .05 * k and m[2] > .05 * k
+
+
 def pages_words(path, x_tol=2.0, y_tol=3.0):
     """Return [(page_width, page_height, [word dict])]."""
     from pdfminer.high_level import extract_pages
@@ -29,7 +36,7 @@ def pages_words(path, x_tol=2.0, y_tol=3.0):
                 yield from chars(c)
     for pg in extract_pages(path, laparams=LAParams(boxes_flow=None)):
         H = pg.height
-        cs = [c for c in chars(pg) if c.get_text() != '\n']
+        cs = [c for c in chars(pg) if c.get_text() != '\n' and not _slanted(c)]      # نسخة ٥٨
         cs.sort(key=lambda c: (round((H - c.y1) / y_tol), c.x0))
         # group into lines by top coordinate
         lines = []
@@ -58,6 +65,9 @@ def pages_words(path, x_tol=2.0, y_tol=3.0):
                     continue
                 numch = '0123456789,.()-'
                 tol = 5.0 if (cur and c.get_text() in numch and cur[-1].get_text() in numch and c.get_text() != '-' ) else x_tol
+                if cur and c.get_text().isalpha() and c.get_text().isascii() and cur[-1].get_text().isascii() \
+                        and (cur[-1].get_text().isalpha() or cur[-1].get_text() in '.,;:)'):
+                    tol = min(tol, .13 * (c.y1 - c.y0))     # نسخة ٥٨: in tight lines a space is thinner than 2 points
                 if cur and c.x0 - cur[-1].x1 > tol:
                     words.append(cur)
                     cur = []

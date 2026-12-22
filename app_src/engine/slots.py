@@ -106,3 +106,26 @@ def fill(ar, vals, co_ar=''):
         if co_ar.startswith('ال'):
             ar = re.sub(r'(?<![\u0621-\u064A])([وف]?)ل\{CO\}', lambda m: m.group(1) + 'ل' + co_ar[1:], ar)
     return TOK.sub(f, ar)
+
+
+def mark(en, co=''):
+    """the English with the same blanks as skeleton(), but readable (spaces kept): to show what differs"""
+    vals = {'D': [], 'F': [], 'Y': []}
+    t = ' '.join((en or '').split()).translate(_QUOTES)
+    if co:
+        t = re.sub(r'\s*'.join(map(re.escape, squash(co).rstrip('.'))) + r'\.?', '{CO}', t, flags=re.I)
+    t = re.sub(r'(?<!\d)(\d{1,2})\s*(%s)\s*,?\s*(20\d\d)(?!\d)' % '|'.join(MON), lambda m: m.group(1) + m.group(2) + m.group(3), t, flags=re.I)
+    return _fill(_EN, t, vals, False)
+
+
+def fill_en(t, en, co=''):
+    """blanks in a piece of mark(en) -> this report's own dates and amounts (the company stays {CO})"""
+    _sk, vals = skeleton(en, co)
+
+    def f(m):
+        k = m.group()[1:-1]
+        if k == 'CO':
+            return m.group()
+        v = vals[k[0]][int(k[1:])]
+        return '%d %s %d' % (v[0], MON[v[1]].capitalize(), v[2]) if k[0] == 'D' else v
+    return TOK.sub(f, t)

@@ -125,6 +125,8 @@ def merge_pack(data):
         for k, v in (add.get(part) or {}).items():
             if k not in have:
                 have[k] = v; n += 1
+            elif v.get('en') and not have[k].get('en'):
+                have[k]['en'] = v['en']            # نسخة ٥٨: the readable English, for «شبه المحفوظ»
     memory._save(tm.TM, mem)
     out['tm'] = n
     return out
