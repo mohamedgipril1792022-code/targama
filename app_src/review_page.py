@@ -68,6 +68,16 @@ window.addEventListener('focus',afBack);document.addEventListener('visibilitycha
 async function heldReload(n){const keep=LIST[POS];D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();build();
   if(keep){const i=LIST.findIndex(x=>x.id===keep.id);if(i>=0){POS=i;show()}}
   msg('فيه '+n+' تغيير من القاموس أو صياغاتك ما اتعملش لوحده لأنه مش زي التقرير الإنجليزي. هتلاقيه في البنود «مستنية موافقتك».',12000)}
+// نسخة ٦٠: the program was closed (or the laptop slept): say so here instead of the browser's error page, and carry on by itself
+let OFF=false,LATE={};
+function offBox(on){let b=document.getElementById('offbox');if(!on){if(b)b.remove();return}if(b)return;
+  b=document.createElement('div');b.id='offbox';b.style.cssText='position:fixed;top:0;left:0;right:0;z-index:20;padding:12px 18px;background:#b00020;color:#fff;font-size:1.05rem;direction:rtl;text-align:center';
+  b.textContent='برنامج الترجمة مقفول، فالـPDF والحفظ واقفين. مالهاش علاقة بالنت. افتح البرنامج من أيقونته، والصفحة دي هترجع تشتغل لوحدها.';document.body.appendChild(b)}
+async function mark(id,done){try{const r=await fetch('/rv/mark',{method:'POST',body:JSON.stringify({f:F,id,done})});if(!r.ok)throw 0;delete LATE[id]}catch(e){LATE[id]=done;beat()}}
+async function beat(){let up=false;try{up=(await fetch('/busy',{cache:'no-store'})).ok}catch(e){}
+  if(!up){OFF=true;offBox(true);return}
+  if(OFF){OFF=false;offBox(false);CUR_PAGE=null;for(const k of Object.keys(LATE))await mark(isNaN(k)?k:+k,LATE[k]);if(D)show();msg('✓ البرنامج رجع اشتغل'+'.',5000)}}
+setInterval(beat,4000);window.addEventListener('focus',beat);
 async function load(){D=await (await fetch('/rv/data?f='+encodeURIComponent(F))).json();$('ttl').textContent='مراجعة — '+D.title;build(true);autofix()}
 async function autofix(){let a;try{a=await (await fetch('/rv/autofix',{method:'POST',body:JSON.stringify({f:F})})).json()}catch(e){return}
   if(a.ok&&a.held)await heldReload(a.held);
@@ -111,7 +121,7 @@ function show(){stats();const it=LIST[POS];
   if(hy){hy.onclick=()=>hd(true);hn.onclick=()=>hd(false)}
   const pc=document.getElementById('phcp');if(pc)pc.onclick=async()=>{try{await navigator.clipboard.writeText(it.phr);pc.textContent='✓ اتنسخت'}catch(e){pc.textContent='النسخ مش متاح'}};
   if(it.page){$('nopage').style.display='none';const src=it.src==='cr'?'cr':'pdf';
-    if(src!==CUR_SRC||it.page!==CUR_PAGE){$('pdf').src='/rv/pdf?f='+encodeURIComponent(F)+'&src='+src+'&p='+it.page+'#page='+it.page+'&view=FitH';CUR_SRC=src;CUR_PAGE=it.page}}
+    if(!OFF&&(src!==CUR_SRC||it.page!==CUR_PAGE)){$('pdf').src='/rv/pdf?f='+encodeURIComponent(F)+'&src='+src+'&p='+it.page+'#page='+it.page+'&view=FitH';CUR_SRC=src;CUR_PAGE=it.page}}
   else $('nopage').style.display='flex'}
 // نسخة ٥٤: click a highlighted word and correct it right there (saved in the Word file)
 function lineOf(mk,box){const tds=[...box.querySelectorAll('td')],cells=tds.length?tds:[box];let li=0;
@@ -149,7 +159,7 @@ function wordFix(it){const box=$('card').querySelector('.ar');if(!box)return;
 const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 function go(d){if(!LIST.length)return;POS=Math.min(LIST.length-1,Math.max(0,POS+d));show()}
 async function ok(){const it=LIST[POS];if(!it)return;D.done[it.id]=true;
-  fetch('/rv/mark',{method:'POST',body:JSON.stringify({f:F,id:it.id,done:true})});
+  mark(it.id,true);
   if($('flt').value==='todo'){LIST.splice(POS,1);if(POS>=LIST.length)POS=Math.max(0,LIST.length-1);show()}else go(1)}
 $('prev').onclick=()=>go(-1);$('next').onclick=()=>go(1);$('ok').onclick=ok;$('flt').onchange=()=>build();
 $('ord').onchange=()=>{fetch('/prefs',{method:'POST',body:JSON.stringify({ord:$('ord').value})});POS=0;LIST=[];build()};

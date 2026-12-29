@@ -9,7 +9,7 @@ from urllib.parse import urlparse, parse_qs, quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-VERSIONS = [('٥٩', '٢٩-١٢-٢٠٢٦'), ('٥٨', '٢٢-١٢-٢٠٢٦'), ('٥٧', '٢٠-١٢-٢٠٢٦'), ('٥٦', '١٦-١٢-٢٠٢٦'), ('٥٥', '١٦-١٢-٢٠٢٦'), ('٥٤', '١٦-١٢-٢٠٢٦'), ('٥٣', '١٦-١٢-٢٠٢٦'), ('٥٢', '١٦-١٢-٢٠٢٦'), ('٥١', '١٦-١٢-٢٠٢٦'), ('٥٠', '١٣-١٢-٢٠٢٦'), ('٤٩', '١٣-١٢-٢٠٢٦'), ('٤٨', '١٣-١٢-٢٠٢٦'), ('٤٧', '١٣-١٢-٢٠٢٦'), ('٤٦', '١٣-١٢-٢٠٢٦'), ('٤٥', '١٢-١٢-٢٠٢٦'), ('٤٤', '١٢-١٢-٢٠٢٦'), ('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
+VERSIONS = [('٦٠', '٢٩-١٢-٢٠٢٦'), ('٥٩', '٢٩-١٢-٢٠٢٦'), ('٥٨', '٢٢-١٢-٢٠٢٦'), ('٥٧', '٢٠-١٢-٢٠٢٦'), ('٥٦', '١٦-١٢-٢٠٢٦'), ('٥٥', '١٦-١٢-٢٠٢٦'), ('٥٤', '١٦-١٢-٢٠٢٦'), ('٥٣', '١٦-١٢-٢٠٢٦'), ('٥٢', '١٦-١٢-٢٠٢٦'), ('٥١', '١٦-١٢-٢٠٢٦'), ('٥٠', '١٣-١٢-٢٠٢٦'), ('٤٩', '١٣-١٢-٢٠٢٦'), ('٤٨', '١٣-١٢-٢٠٢٦'), ('٤٧', '١٣-١٢-٢٠٢٦'), ('٤٦', '١٣-١٢-٢٠٢٦'), ('٤٥', '١٢-١٢-٢٠٢٦'), ('٤٤', '١٢-١٢-٢٠٢٦'), ('٤٣', '١٢-١٢-٢٠٢٦'), ('٤٢', '١١-١٢-٢٠٢٦'), ('٤١', '٩-١٢-٢٠٢٦'), ('٤٠', '٩-١٢-٢٠٢٦'), ('٣٩', '٨-١٢-٢٠٢٦'), ('٣٨', '٧-١٢-٢٠٢٦'), ('٣٧', '٧-١٢-٢٠٢٦'), ('٣٦', '٧-١٢-٢٠٢٦'), ('٣٥', '٧-١٢-٢٠٢٦'), ('٣٤', '٧-١٢-٢٠٢٦'), ('٣٣', '٧-١٢-٢٠٢٦'), ('٣٢', '٧-١٢-٢٠٢٦'), ('٣١', '٧-١٢-٢٠٢٦'), ('٣٠', '٧-١٢-٢٠٢٦'), ('٢٩', '٧-١٢-٢٠٢٦'), ('٢٨', '٦-١٢-٢٠٢٦'), ('٢٧', '٦-١٢-٢٠٢٦'), ('٢٦', '٦-١٢-٢٠٢٦'), ('٢٥', '٦-١٢-٢٠٢٦'), ('٢٤', '٦-١٢-٢٠٢٦'), ('٢٣', '٦-١٢-٢٠٢٦'), ('٢٢', '٦-١٢-٢٠٢٦'), ('٢١', '٦-١٢-٢٠٢٦'), ('٢٠', '٦-١٢-٢٠٢٦'), ('١٩', '٦-١٢-٢٠٢٦'), ('١٨', '٦-١٢-٢٠٢٦'), ('١٧', '٦-١٢-٢٠٢٦'), ('١٦', '٦-١٢-٢٠٢٦'), ('١٥', '٢-١٢-٢٠٢٦'), ('١٤', '٢-١٢-٢٠٢٦'), ('١٣', '٢-١٢-٢٠٢٦'), ('١٢', '٢-١٢-٢٠٢٦'), ('١١', '٢-١٢-٢٠٢٦'), ('١٠', '١-١٢-٢٠٢٦'), ('٩', '١-١٢-٢٠٢٦'), ('٨', '١-١٢-٢٠٢٦'), ('٧', '١-١٢-٢٠٢٦'), ('٦', '١-١٢-٢٠٢٦'), ('٥', '١-١٢-٢٠٢٦'), ('٤', '١-١٢-٢٠٢٦'), ('٣', '١-١٢-٢٠٢٦'), ('٢', '٣٠-١١-٢٠٢٦'), ('١', '١٦-١١-٢٠٢٦')]
 MODELS = [('claude-opus-5-5', 'Opus 5.5 — الأدق (الأغلى)'), ('claude-sonnet-5-5', 'Sonnet 5.5 — متوازن'), ('claude-haiku-5-5', 'Haiku 5.5 — الأسرع والأرخص')]
 APPDIR = os.path.join(os.environ.get('APPDATA') or os.path.expanduser('~'), 'Targama')
 CFG = os.path.join(APPDIR, 'config.json')
@@ -1540,10 +1540,36 @@ def free_port():
     s = socket.socket(); s.bind(('127.0.0.1', 0)); p = s.getsockname()[1]; s.close(); return p
 
 
-def housekeeping(port):
+def answers(port):
+    try:
+        socket.create_connection(('127.0.0.1', port), .4).close(); return True
+    except OSError:
+        return False
+
+
+def same_port():
+    """نسخة ٦٠: close the idle old copy, then take its address, so pages already open keep working after the program is
+    closed and opened again -> (port or None, result of close_old_instances)"""
     try:
         import housekeep
-        busy, keep = housekeep.close_old_instances(err)
+        last = [int(x.get('port') or 0) for x in housekeep._load()]
+        closed = housekeep.close_old_instances(err)
+        busy = {int(x.get('port') or 0) for x in closed[1]}
+        for p in reversed(last):
+            if p and p not in busy:
+                for _ in range(12):
+                    if not answers(p):
+                        return p, closed
+                    time.sleep(.25)
+        return None, closed
+    except Exception:
+        err(traceback.format_exc()); return None, (False, [])
+
+
+def housekeeping(port, closed=None):
+    try:
+        import housekeep
+        busy, keep = closed or housekeep.close_old_instances(err)
         if not busy:
             housekeep.close_background_word(err)
             housekeep.delete_tmp(out_root(), err)
@@ -1555,9 +1581,15 @@ def housekeeping(port):
 
 
 def serve(port=None, open_browser=True):
-    port = port or free_port()
-    srv = ThreadingHTTPServer(('127.0.0.1', port), Handler)
-    threading.Thread(target=housekeeping, args=(port,), daemon=True).start()
+    closed = None
+    if not port:
+        port, closed = same_port()
+    try:
+        srv = ThreadingHTTPServer(('127.0.0.1', port or free_port()), Handler)
+    except OSError:
+        srv = ThreadingHTTPServer(('127.0.0.1', free_port()), Handler)
+    port = srv.server_address[1]
+    threading.Thread(target=housekeeping, args=(port, closed), daemon=True).start()
     url = 'http://127.0.0.1:%d/' % port
     if open_browser:
         threading.Thread(target=lambda: (time.sleep(0.8), webbrowser.open(url)), daemon=True).start()
